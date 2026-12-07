@@ -8,7 +8,7 @@ const surface=(color,roughness=.85,metalness=0)=>new T.MeshStandardMaterial({col
 function mesh(parent,geometry,material,x,y,z){
   const m=new T.Mesh(geometry,material);m.position.set(x,y,z);parent.add(m);return m;
 }
-function block(parent,x,y,z,w,h,d,mat){return mesh(parent,new T.BoxGeometry(w,h,d),mat,x,y,z);}
+function block(parent,x,y,z,w,h,d,mat){const o=mesh(parent,new T.BoxGeometry(w,h,d),mat,x,y,z);o.receiveShadow=true;return o;}
 function tube(parent,points,r,mat) {
   const curve=new T.CatmullRomCurve3(points.map(p=>vec(...p)));
   return mesh(parent,new T.TubeGeometry(curve,Math.max(4,points.length*3),r,7,false),mat,0,0,0);
@@ -43,7 +43,7 @@ function lighting(scene){
 }
 export function createShowroom(canvas,state,spots,onFailure) {
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.03;
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.03;
   const room=new T.Scene(),studio=new T.Scene(),cam=new T.PerspectiveCamera(38,1,.05,70),studioCam=cam.clone();
   room.background=new T.Color(0x302119);room.fog=new T.FogExp2(0x302119,.019);
   studio.background=new T.Color(0x261b14);
@@ -107,7 +107,7 @@ export function createShowroom(canvas,state,spots,onFailure) {
     }return group;
   }
   for(const [i,p] of CATALOGUE.entries()){const model=photoCloth(p,i);slots[i].display.add(model);slots[i].body=model.getObjectByProperty('isMesh',true);if(p.id==='zion')featured.add(photoCloth(p,i));}
-  const spill=new T.PointLight(0xffd7a2,0,4.5,2);room.add(spill);const key=new T.SpotLight(0xffe1b4,0,7,.55,.8,1.35);room.add(key,key.target);
+  const spill=new T.PointLight(0xffd7a2,0,4.5,2);room.add(spill);const key=new T.SpotLight(0xffe1b4,0,7,.55,.8,1.35);room.add(key,key.target);key.castShadow=true;key.shadow.mapSize.set(512,512);key.shadow.camera.near=.1;key.shadow.camera.far=7;key.shadow.bias=-.0002;key.shadow.normalBias=.018;
   let pickedAt=0;
   let photoMode=false, selectedMix=0, activeId=null,inspectionMesh=null,lag=0,vel=0,twist=0,twistV=0,lastRail=0,lastRot=0,t=0,last=0;
   let W=0,H=0;const look=vec(0,1.9,0),eye=vec(),aim=vec(),projected=vec(),top=vec(),bottom=vec();
@@ -119,7 +119,7 @@ export function createShowroom(canvas,state,spots,onFailure) {
     const {selected,wall,reduced}=state,blend=reduced?1:1-Math.exp(-7*dt);
     const id=selected?.id||null;
     if(activeId!==id){inspector.clear();inspectionMesh=null;selectedMix=0;activeId=id;lag=vel=twist=twistV=0;lastRot=state.rotation;lastRail=state.rail;photoMode=photoIDs.has(id);pickedAt=t;}
-    if(selected && !inspectionMesh && (photoMode||prototypes.has(id))){const clone=photoMode?photoCloth(selected,CATALOGUE.indexOf(selected)):prototypes.get(id).clone(true);inspector.add(clone);inspectionMesh=clone.getObjectByProperty('isMesh',true);}
+    if(selected && !inspectionMesh && (photoMode||prototypes.has(id))){const clone=photoMode?photoCloth(selected,CATALOGUE.indexOf(selected)):prototypes.get(id).clone(true);inspector.add(clone);inspectionMesh=clone.getObjectByProperty('isMesh',true);clone.traverse(o=>{if(o.isMesh)o.castShadow=true;});}
     const change=selected?state.rotation-lastRot:(state.rail-lastRail)*.35;
     vel+=T.MathUtils.clamp(change,-1,1)*9;twistV+=T.MathUtils.clamp(change,-1,1)*6;
     vel+=(-35*lag-6.5*vel)*dt;lag+=vel*dt;
@@ -140,7 +140,7 @@ export function createShowroom(canvas,state,spots,onFailure) {
       key.position.copy(local).add(vec(0,2.15,1.15));key.target.position.copy(local);key.intensity=8*selectedMix;spill.position.copy(local).add(vec(0,-.35,.2));spill.color.set(selected.color);spill.intensity=2.3*selectedMix;
       inspector.traverse(o=>{if(o.isMesh)cloth(o,i,true);});
     }
-    if(!selected){key.intensity=0;spill.intensity=0;}
+    if(!selected){key.intensity=0;spill.intensity=0;if(wall>=0){const nearest=slots[wall*5+Math.round(T.MathUtils.clamp((state.rail+4.24)/2.12,0,4))];nearest.display.getWorldPosition(projected);spill.position.copy(projected).add(vec(0,-.25,.25));spill.color.set(CATALOGUE[nearest.i].color);spill.intensity=.85;}}
     pedestal.visible=wall<0;labels.forEach((sign,i)=>sign.visible=wall!==i);
     if(wall<0){
       eye.set(mobile?1.62:1.9,2.25,mobile?1.35+Math.max(6.2,2.81/(.688*cam.aspect)):6.42);

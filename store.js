@@ -121,20 +121,20 @@ $('railPrev').onclick=()=>stepRail(-1);$('railNext').onclick=()=>stepRail(1);
 let active=null,didDrag=false;
 $('store').addEventListener('pointerdown',e=>{
   if(!scene||!e.target.closest('#scene,.hotspot'))return;
-  active={id:e.pointerId,x:e.clientX,y:e.clientY,start:e.clientX,startY:e.clientY,piece:e.target.closest('.hotspot')};didDrag=false;
+  active={id:e.pointerId,x:e.clientX,y:e.clientY,start:e.clientX,startY:e.clientY,kind:e.pointerType,startRail:state.rail,startWall:state.wall,piece:e.target.closest('.hotspot')};didDrag=false;
 });
 window.addEventListener('pointermove',e=>{
   if(!active||active.id!==e.pointerId)return;
   const dx=e.clientX-active.x,dy=e.clientY-active.y;
   if(Math.abs(e.clientX-active.start)>7||Math.abs(e.clientY-active.startY)>7)didDrag=true;
   if(didDrag){
-    if(!state.selected&&active.piece){const i=spots.indexOf(active.piece);if(i>=0)openProduct(CATALOGUE[i]);}
+    if(!state.selected&&active.piece&&active.kind!=='touch'){const i=spots.indexOf(active.piece);if(i>=0)openProduct(CATALOGUE[i]);}
     if(state.selected){state.rotation=clamp(state.rotation+dx*.012,-1.2,1.2);state.tilt=clamp(state.tilt+dy*.006,-.45,.45);}
-    else if(state.wall>=0)moveRail(-dx*.013);
+    else if(state.wall>=0&&(active.kind!=='touch'||Math.abs(e.clientX-active.start)>Math.abs(e.clientY-active.startY)))moveRail(-dx*.013);
   }
   active.x=e.clientX;active.y=e.clientY;
 });
-window.addEventListener('pointerup',()=>{active=null;setTimeout(()=>didDrag=false,0);});
+window.addEventListener('pointerup',e=>{if(active&&active.kind==='touch'&&didDrag&&!state.selected){const dx=e.clientX-active.start,dy=e.clientY-active.startY;if(state.wall<0&&dy<-30)navigate(0);else if(state.wall>=0&&Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>28){stepRail(dy<0?1:-1);}else if(state.wall>=0&&Math.abs(dx)>28){const d=dx<0?1:-1;if((d===1&&active.startRail>3.7)||(d===-1&&active.startRail<-3.7))stepRail(d);else state.rail=Math.round((state.rail+4.24)/2.12)*2.12-4.24;}}active=null;setTimeout(()=>didDrag=false,0);});
 $('atelierClose').onclick=()=>show('atelier',false);$('atelierBtn').onclick=()=>show('atelier',true);
 window.addEventListener('pointercancel',()=>{active=null;didDrag=false;});
 $('store').addEventListener('wheel',e=>{
