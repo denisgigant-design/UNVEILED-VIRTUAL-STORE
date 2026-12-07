@@ -5,10 +5,10 @@ const $ = id => document.getElementById(id);
 const show = (id, on) => $(id).classList.toggle('hidden', !on);
 const euro = n => '€' + n;
 const clamp = THREE.MathUtils.clamp;
-const photoIDs=new Set(['genesis','light']);
+const photoIDs=new Set(CATALOGUE.map(p=>p.id));
 const state = { wall: -1, selected: null, mode: 'model', rail: 0, rotation: 0, tilt: 0, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches };
 let size, quantity, basket = [], scene, toastTimer;
-const walls = [['OUTERWEAR','Five layers designed for the elements.'],['ESSENTIALS','Five foundations for everyday movement.']];
+const walls = [['THE ATELIER','Silhouette, proportion and quiet distinction.'],['THE ESSENTIALS','An enduring wardrobe, considered in every detail.']];
 const product = id => CATALOGUE.find(p => p.id === id);
 const thumb = p => '<img loading="lazy" src="./'+p.id+'-front.webp" alt="">';
 try {
@@ -33,7 +33,7 @@ function toast(message) {
 function setMode(mode) {
   const p=state.selected;
   if (!p) return;
-  const hasModel=!!scene && (photoIDs.has(p.id)||!scene.failed.has(p.id));$('viewModes').querySelector('[data-mode=model]').textContent=photoIDs.has(p.id)?'Live fabric':'360°';document.querySelector('.detail-foot').textContent=photoIDs.has(p.id)?'↔ DRAG TO SWAY FABRIC · FRONT/BACK PHOTOS':'↔ DRAG GARMENT TO ROTATE · 360°';
+  const hasModel=!!scene && (photoIDs.has(p.id)||!scene.failed.has(p.id));$('viewModes').querySelector('[data-mode=model]').textContent=photoIDs.has(p.id)?'Live fabric':'360°';document.querySelector('.detail-foot').textContent=photoIDs.has(p.id)?'DRAG TO LIFT & SWAY · PHOTOGRAPHIC FABRIC':'↔ DRAG GARMENT TO ROTATE · 360°';
   if (!hasModel && mode==='model') mode='front';
   state.mode=mode;
   $('viewModes').querySelectorAll('button').forEach(b=>{
@@ -48,7 +48,7 @@ function setMode(mode) {
 }
 function sync() {
   const {wall,selected}=state, entry=wall<0 && !selected && !!scene;
-  $('store').classList.toggle('entrance',entry);
+  $('store').classList.toggle('entrance',entry);$('store').classList.toggle('has-selection',!!selected);
   show('entry',entry);show('heroProduct',entry);show('detail',!!selected);
   show('fallback',!scene && !selected);show('wallUI',!!scene && wall>=0 && !selected);
   show('railHint',!!scene && wall>=0 && !selected);show('focusTag',false);
@@ -59,7 +59,7 @@ function sync() {
   spots.forEach((s,i)=>s.hidden=!scene||selected||CATALOGUE[i].wall!==wall);
 }
 function navigate(w) {
-  state.wall=w;state.selected=null;state.rail=-4.24;state.rotation=0;state.tilt=0;
+  show('atelier',false);state.wall=w;state.selected=null;state.rail=-4.24;state.rotation=0;state.tilt=0;
   sync();
 }
 function inspectorTop() {
@@ -67,7 +67,7 @@ function inspectorTop() {
 }
 function openProduct(p) {
   Object.assign(state,{wall:p.wall,selected:p,rotation:0,tilt:0,rail:(CATALOGUE.indexOf(p)%5-2)*2.12});size=null;quantity=1;
-  show('catalogue',false);show('bag',false);sync();
+  show('catalogue',false);show('bag',false);$('detail').style.setProperty('--piece-accent',p.accent);sync();
   $('sku').textContent='UV-'+String(CATALOGUE.indexOf(p)+1).padStart(3,'0');
   $('detailType').textContent=p.type;$('productName').textContent=p.name;$('price').textContent=euro(p.price);
   $('description').textContent=p.desc;$('swatch').style.background=p.color;
@@ -116,24 +116,26 @@ $('checkout').onclick=()=>toast(basket.length?'DEMO CHECKOUT — PAYMENT NOT CON
 function setMotion(){ $('motion').setAttribute('aria-pressed',String(state.reduced));$('motion').querySelector('span').textContent=state.reduced?'OFF':'ON'; }
 $('motion').onclick=()=>{state.reduced=!state.reduced;setMotion();};
 function moveRail(delta){state.rail=clamp(state.rail+delta,-4.24,4.24);}
-let wheelAt=0;function stepRail(d){const i=Math.round((state.rail+4.24)/2.12);const n=i+d;if(n<0&&state.wall===1){navigate(0);state.rail=4.24;}else if(n>4&&state.wall===0){navigate(1);}else state.rail=clamp(n*2.12-4.24,-4.24,4.24);}
+let wheelAt=0;function stepRail(d){const i=Math.round((state.rail+4.24)/2.12);const n=i+d;if(n<0&&state.wall===1){navigate(0);state.rail=4.24;}else if(n>4&&state.wall===0){navigate(1);}else if(n>4&&state.wall===1){show('atelier',true);}else state.rail=clamp(n*2.12-4.24,-4.24,4.24);}
 $('railPrev').onclick=()=>stepRail(-1);$('railNext').onclick=()=>stepRail(1);
 let active=null,didDrag=false;
 $('store').addEventListener('pointerdown',e=>{
   if(!scene||!e.target.closest('#scene,.hotspot'))return;
-  active={id:e.pointerId,x:e.clientX,y:e.clientY,start:e.clientX};didDrag=false;
+  active={id:e.pointerId,x:e.clientX,y:e.clientY,start:e.clientX,startY:e.clientY,piece:e.target.closest('.hotspot')};didDrag=false;
 });
 window.addEventListener('pointermove',e=>{
   if(!active||active.id!==e.pointerId)return;
   const dx=e.clientX-active.x,dy=e.clientY-active.y;
-  if(Math.abs(e.clientX-active.start)>4||Math.abs(dy)>4)didDrag=true;
+  if(Math.abs(e.clientX-active.start)>7||Math.abs(e.clientY-active.startY)>7)didDrag=true;
   if(didDrag){
-    if(state.selected){state.rotation+=dx*.012;state.tilt=clamp(state.tilt+dy*.004,-.55,.55);}
+    if(!state.selected&&active.piece){const i=spots.indexOf(active.piece);if(i>=0)openProduct(CATALOGUE[i]);}
+    if(state.selected){state.rotation=clamp(state.rotation+dx*.012,-1.2,1.2);state.tilt=clamp(state.tilt+dy*.006,-.45,.45);}
     else if(state.wall>=0)moveRail(-dx*.013);
   }
   active.x=e.clientX;active.y=e.clientY;
 });
 window.addEventListener('pointerup',()=>{active=null;setTimeout(()=>didDrag=false,0);});
+$('atelierClose').onclick=()=>show('atelier',false);$('atelierBtn').onclick=()=>show('atelier',true);
 window.addEventListener('pointercancel',()=>{active=null;didDrag=false;});
 $('store').addEventListener('wheel',e=>{
   if(!e.target.closest('#scene,.hotspot'))return;e.preventDefault();

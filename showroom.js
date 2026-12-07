@@ -1,5 +1,5 @@
 import * as T from './three.module.min.js';
-import { GLTFLoader } from './GLTFLoader.js';
+// Photographic cloth meshes: no GLB loading.
 
 const heights=[1.84,1.68,1.73,1.82,2.22,1.47,1.65,1.44,2.03,1.70];
 const stiffness=[.9,.65,.44,.74,.98,1.12,.87,.52,.79,1.02];
@@ -26,7 +26,7 @@ function wallTexture(){
 }
 function label(parent,text,x,y,z,w,h){
   const c=document.createElement('canvas');c.width=1200;c.height=160;
-  const g=c.getContext('2d');g.font='600 94px Arial';g.fillStyle='#cccdb8';g.fillText(text,14,108);
+  const g=c.getContext('2d');g.font='400 86px Georgia';g.fillStyle='#f0d4a0';g.fillText(text,14,108);
   const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;
   return mesh(parent,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false}),x,y,z);
 }
@@ -36,8 +36,8 @@ function shadow(parent,x,y,z,w,d){
   const p=mesh(parent,new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false}),x,y,z);p.rotation.x=-Math.PI/2;return p;
 }
 function lighting(scene){
-  scene.add(new T.HemisphereLight(0xfff9e9,0xa5afa4,1.75));
-  for (const [pos,color,strength] of [[[2,6,6],0xfff2d9,2.4],[[-5,3,2],0xe8f5ff,1.05],[[2,4,-6],0xffe2b9,1.3]]){
+  scene.add(new T.HemisphereLight(0xffe6c6,0x443329,1.15));
+  for (const [pos,color,strength] of [[[2,6,6],0xffe5bc,1.7],[[-5,3,2],0xf1dfcb,.55],[[2,4,-6],0xffc477,1.2]]){
     const l=new T.DirectionalLight(color,strength);l.position.set(...pos);scene.add(l);
   }
 }
@@ -45,14 +45,14 @@ export function createShowroom(canvas,state,spots,onFailure) {
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.03;
   const room=new T.Scene(),studio=new T.Scene(),cam=new T.PerspectiveCamera(38,1,.05,70),studioCam=cam.clone();
-  room.background=new T.Color(0xb99b77);room.fog=new T.FogExp2(0xb99b77,.012);
-  studio.background=new T.Color(0x434a3c);
+  room.background=new T.Color(0x302119);room.fog=new T.FogExp2(0x302119,.019);
+  studio.background=new T.Color(0x261b14);
   lighting(room);lighting(studio);
   const textures=new T.TextureLoader(); const wallMat=surface(0xffffff); wallMat.map=textures.load('./limestone-wall.webp');wallMat.map.colorSpace=T.SRGBColorSpace; const floorTex=textures.load('./limestone-floor.webp');floorTex.colorSpace=T.SRGBColorSpace;floorTex.wrapS=floorTex.wrapT=T.RepeatWrapping;floorTex.repeat.set(3,5);
-  const floor=surface(0xb8a28d,.78),dark=surface(0x332c25),metal=surface(0x7f7362,.38,.65),base=surface(0xb39e80,.75,.05);floor.map=floorTex;
+  const floor=surface(0x8c7663,.38),dark=surface(0x342016,.46),metal=surface(0xc69b55,.25,.78),base=surface(0x5b4638,.38,.12);floor.map=floorTex; wallMat.color.set(0xcbb18f);
   const light=new T.MeshBasicMaterial({color:0xfff1c5,toneMapped:false});
   block(room,0,-.18,0,37,.34,32,floor);
-  block(room,0,5.25,0,24,.25,22,surface(0xbeb0a0));
+  block(room,0,5.25,0,24,.25,22,surface(0x3f2a1c));
   const labels=[];
   const walls=[new T.Group(),new T.Group()];
   walls[0].position.z=-6.1;walls[1].position.set(-6.3,0,.2);walls[1].rotation.y=Math.PI/2;
@@ -65,7 +65,12 @@ export function createShowroom(canvas,state,spots,onFailure) {
       block(g,x,2.39,-.45,.026,4.5,.04,dark);
     }
     block(g,0,3.13,.38,11,.045,.045,metal);
-    labels.push(label(g,w?'ESSENTIALS':'OUTERWEAR',-3.54,3.96,-.465,3.8,.52));
+    // Walnut flutes, brass pilasters and continuous warm coves.
+    for(let j=0;j<68;j++){const x=-6.1+j*.18;if(Math.abs(x)>5.48||Math.abs(x%2.12)>1.0)block(g,x,2.55,-.39,.068,4.7,.095,dark);}
+    for(let j=0;j<6;j++){const x=(j-2.5)*2.12;block(g,x,2.48,-.41,.045,4.15,.12,metal);}
+    block(g,0,.39,-.40,11.3,.018,.028,light);block(g,0,4.75,-.42,12.4,.022,.04,light);
+    for(let j=0;j<5;j++){const x=(j-2)*2.12;const fixture=mesh(g,new T.CylinderGeometry(.13,.105,.17,24),metal,x,4.68,.64);mesh(g,new T.CircleGeometry(.085,24),light,x,4.585,.64).rotation.x=-Math.PI/2;const beam=new T.SpotLight(0xffdca9,11,6,.43,.82,1.5);beam.position.set(x,4.55,.77);beam.target.position.set(x,1.65,.43);g.add(beam,beam.target);}
+    labels.push(label(g,w?'THE ESSENTIALS':'THE ATELIER',-3.54,3.96,-.465,3.8,.52));
     for(let i=0;i<5;i++)shadow(g,(i-2)*2.12,.367,.42,1.66,1);
   }
   // An isolated presentation stand gives the entrance its featured piece.
@@ -89,31 +94,21 @@ export function createShowroom(canvas,state,spots,onFailure) {
   const featured=new T.Group();pedestal.add(featured);featured.position.set(0,2.03,0);featured.scale.setScalar(1.44);featured.rotation.y=-.14;hanger(pedestal,3.265);
   const inspector=new T.Group();room.add(inspector);const selectionShadow=shadow(room,0,.012,0,2.3,1.6);const failed=new Set(),prototypes=new Map();
   block(studio,0,-2.16,-1,22,1.92,22,base);block(studio,0,2,-3.4,19,10,.1,wallMat);shadow(studio,0,-1.185,0,2.25,1.5);
-  const loader=new GLTFLoader();
-  function install(p,model) {
-    const i=CATALOGUE.indexOf(p),slot=slots[i];prototypes.set(p.id,model);
-    slot.display.add(model);slot.body=model.getObjectByProperty('isMesh',true);
-    if(p.id==='zion')featured.add(model.clone(true));
-  }
-  const queue=[2,0,1,3,4,5,6,7,8,9];
-  async function loadNext(){
-    while(queue.length){const p=CATALOGUE[queue.shift()];
-      try {const gltf=await loader.loadAsync('./'+p.id+'.glb');install(p,gltf.scene);}
-      catch(error){failed.add(p.id);onFailure(p.id);console.warn(p.id+' could not be displayed in 3D',error);}
-    }
-  }
-  loadNext();loadNext();
-  const photoIDs=new Set(['genesis','light']);
+  // Every rail piece is a transparent, flexible photographic surface.
+  const photoIDs=new Set(CATALOGUE.map(p=>p.id));
   function photoCloth(p,i){
-    const group=new T.Group(), h=heights[i], width=h*(p.id==='light'?552/566:586/662);
+    const group=new T.Group(), h=heights[i], ratios=[571/618,608/604,602/589,586/662,334/645,552/566,603/599,477/615,280/617,563/610],width=h*ratios[i];
     for(const [side,sign] of [['front',1],['back',-1]]){
       const tex=textures.load('./'+p.id+'-'+side+'.webp');tex.colorSpace=T.SRGBColorSpace;
-      const geo=new T.PlaneGeometry(width,h,30,40);const base=geo.attributes.position;const flex=new Float32Array(base.count*3),tw=new Float32Array(base.count*3);
-      for(let n=0;n<base.count;n++){const x=base.getX(n),y=base.getY(n),weight=Math.pow(Math.max(0,.5-y/h),1.5);flex[n*3]=.14*weight;flex[n*3+2]=.13*weight*Math.sin(x*7);tw[n*3+2]=x*.42*weight;}
+      const geo=new T.PlaneGeometry(width,h,36,48);const base=geo.attributes.position;const flex=new Float32Array(base.count*3),tw=new Float32Array(base.count*3);
+      for(let n=0;n<base.count;n++){const x=base.getX(n),y=base.getY(n),weight=Math.pow(Math.max(0,.5-y/h),1.5);flex[n*3]=.30*weight;flex[n*3+2]=.22*weight*Math.sin(x*8+y*3);tw[n*3+2]=x*.68*weight;tw[n*3+1]=.055*weight*Math.sin(x*7);}
       geo.morphAttributes.position=[new T.BufferAttribute(flex,3),new T.BufferAttribute(tw,3)];geo.morphTargetsRelative=true;
-      const cloth=new T.Mesh(geo,new T.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.025,depthWrite:true,toneMapped:false}));cloth.position.z=sign*.018;if(sign<0)cloth.rotation.y=Math.PI;group.add(cloth);
+      const cloth=new T.Mesh(geo,new T.MeshStandardMaterial({map:tex,emissiveMap:tex,emissive:0x35312c,emissiveIntensity:.65,transparent:true,alphaTest:.045,depthWrite:true,roughness:.72,metalness:0}));cloth.position.z=sign*.018;if(sign<0)cloth.rotation.y=Math.PI;group.add(cloth);
     }return group;
   }
+  for(const [i,p] of CATALOGUE.entries()){const model=photoCloth(p,i);slots[i].display.add(model);slots[i].body=model.getObjectByProperty('isMesh',true);if(p.id==='zion')featured.add(photoCloth(p,i));}
+  const spill=new T.PointLight(0xffd7a2,0,4.5,2);room.add(spill);const key=new T.SpotLight(0xffe1b4,0,7,.55,.8,1.35);room.add(key,key.target);
+  let pickedAt=0;
   let photoMode=false, selectedMix=0, activeId=null,inspectionMesh=null,lag=0,vel=0,twist=0,twistV=0,lastRail=0,lastRot=0,t=0,last=0;
   let W=0,H=0;const look=vec(0,1.9,0),eye=vec(),aim=vec(),projected=vec(),top=vec(),bottom=vec();
   cam.position.set(1.3,2.25,6.6);
@@ -123,7 +118,7 @@ export function createShowroom(canvas,state,spots,onFailure) {
     if(w!==W||h!==H){W=w;H=h;renderer.setSize(w,h,false);cam.aspect=studioCam.aspect=w/h;cam.updateProjectionMatrix();studioCam.updateProjectionMatrix();}
     const {selected,wall,reduced}=state,blend=reduced?1:1-Math.exp(-7*dt);
     const id=selected?.id||null;
-    if(activeId!==id){inspector.clear();inspectionMesh=null;selectedMix=0;activeId=id;lag=vel=twist=twistV=0;lastRot=state.rotation;lastRail=state.rail;photoMode=photoIDs.has(id);}
+    if(activeId!==id){inspector.clear();inspectionMesh=null;selectedMix=0;activeId=id;lag=vel=twist=twistV=0;lastRot=state.rotation;lastRail=state.rail;photoMode=photoIDs.has(id);pickedAt=t;}
     if(selected && !inspectionMesh && (photoMode||prototypes.has(id))){const clone=photoMode?photoCloth(selected,CATALOGUE.indexOf(selected)):prototypes.get(id).clone(true);inspector.add(clone);inspectionMesh=clone.getObjectByProperty('isMesh',true);}
     const change=selected?state.rotation-lastRot:(state.rail-lastRail)*.35;
     vel+=T.MathUtils.clamp(change,-1,1)*9;twistV+=T.MathUtils.clamp(change,-1,1)*6;
@@ -133,17 +128,19 @@ export function createShowroom(canvas,state,spots,onFailure) {
     lastRot=state.rotation;lastRail=state.rail;
     function cloth(body,i){
       if(!body?.morphTargetInfluences?.length)return;
-      const idle=reduced?0:Math.sin(t*1.35+i)*(photoMode?.15:.047);
+      const age=t-pickedAt;const pickup=state.selected&&!reduced?Math.sin(age*7.5)*Math.exp(-age*1.65)*.65:0;const idle=reduced?0:Math.sin(t*1.8+i)*(state.selected?.18:.025)+pickup;
       body.morphTargetInfluences[0]=T.MathUtils.clamp((-lag+idle)*stiffness[i],-1,1);
       body.morphTargetInfluences[1]=T.MathUtils.clamp((twist+idle*.6)*stiffness[i],-1,1);
     }
     inspector.visible=!!selected&&state.mode==='model';selectionShadow.visible=inspector.visible;
     if(selected){
       const i=CATALOGUE.indexOf(selected),slot=slots[i],g=walls[selected.wall];selectedMix=T.MathUtils.lerp(selectedMix,1,reduced?1:1-Math.exp(-4.7*dt));
-      const local=vec(slot.anchor.position.x,3-slot.h/2,.38+1.8*selectedMix);g.localToWorld(local);inspector.position.copy(local);selectionShadow.position.set(local.x,.012,local.z);
-      inspector.rotation.set(state.tilt,g.rotation.y+(photoMode?Math.sin(state.rotation)*.48:state.rotation),0,'YXZ');
+      const local=vec(slot.anchor.position.x,3-slot.h/2,.38+.72*selectedMix);g.localToWorld(local);inspector.position.copy(local);selectionShadow.position.set(local.x,.012,local.z);
+      const age=t-pickedAt,orbit=reduced?0:Math.sin(age*4.2)*Math.exp(-age*.95);inspector.position.y+=selectedMix*.09+(reduced?0:Math.sin(t*1.8)*.025);inspector.rotation.set(state.tilt*.65+orbit*.10,g.rotation.y+Math.sin(state.rotation)*.46+orbit*.22,-orbit*.055,'YXZ');
+      key.position.copy(local).add(vec(0,2.15,1.15));key.target.position.copy(local);key.intensity=8*selectedMix;spill.position.copy(local).add(vec(0,-.35,.2));spill.color.set(selected.color);spill.intensity=2.3*selectedMix;
       inspector.traverse(o=>{if(o.isMesh)cloth(o,i);});
     }
+    if(!selected){key.intensity=0;spill.intensity=0;}
     pedestal.visible=wall<0;labels.forEach((sign,i)=>sign.visible=wall!==i);
     if(wall<0){
       eye.set(mobile?1.62:1.9,2.25,mobile?1.35+Math.max(6.2,2.81/(.688*cam.aspect)):6.42);
@@ -151,14 +148,14 @@ export function createShowroom(canvas,state,spots,onFailure) {
     }else{
       const group=walls[wall],distance=mobile?5.7:Math.max(5.5,Math.min(7.7,10/(w/h)));
       const selection=selected?selectedMix:0;
-      eye.set(state.rail,1.96,distance+selection*.1);aim.set(state.rail+(!mobile?selection*.95:0),1.88-(mobile?selection*.46:0),.38);
+      eye.set(state.rail,1.96,distance+selection*.1);aim.set(state.rail+(!mobile?selection*.75:0),1.88-(mobile?selection*.13:0),.38);
       group.localToWorld(eye);group.localToWorld(aim);
     }
     cam.position.lerp(eye,blend);look.lerp(aim,blend);cam.lookAt(look);cam.updateMatrixWorld();
     for(const slot of slots){
-      const i=slot.i;cloth(slot.body,i);slot.display.visible=!(selected&&selected.id===CATALOGUE[i].id&&inspectionMesh&&state.mode==='model');
+      const i=slot.i;slot.display.traverse(o=>{if(o.isMesh)cloth(o,i);});slot.display.visible=!(selected&&selected.id===CATALOGUE[i].id&&inspectionMesh&&state.mode==='model');
       const focused=wall===CATALOGUE[i].wall&&Math.abs(state.rail-slot.anchor.position.x)<1.06;
-      slot.halo.material.opacity=T.MathUtils.lerp(slot.halo.material.opacity,focused?.82:0,blend);spots[i].classList.toggle('focused',focused&&!selected);
+      slot.halo.material.color.set(CATALOGUE[i].accent);slot.halo.material.opacity=T.MathUtils.lerp(slot.halo.material.opacity,focused?.43:0,blend);spots[i].classList.toggle('focused',focused&&!selected);
       slot.anchor.rotation.z=reduced?0:(wall===CATALOGUE[i].wall?lag*.065:0)+Math.sin(t*1.25+i)*.004;
       if(wall!==CATALOGUE[i].wall)continue;
       slot.display.getWorldPosition(projected);top.copy(projected);bottom.copy(projected);
