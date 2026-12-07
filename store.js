@@ -1,5 +1,5 @@
 import * as THREE from './three.module.min.js';
-import { createShowroom } from './showroom.js';
+import { createShowroom } from './showroom.js?v=maison3';
 
 const $ = id => document.getElementById(id);
 const show = (id, on) => $(id).classList.toggle('hidden', !on);
@@ -10,9 +10,9 @@ const state = { wall: -1, selected: null, mode: 'model', rail: 0, rotation: 0, t
 let size, quantity, basket = [], scene, toastTimer;
 const walls = [['THE ATELIER','Silhouette, proportion and quiet distinction.'],['THE ESSENTIALS','An enduring wardrobe, considered in every detail.']];
 const product = id => CATALOGUE.find(p => p.id === id);
-const thumb = p => '<img loading="lazy" src="./'+p.id+'-front.webp" alt="">';
+const thumb = p => '<img loading="lazy" src="./maison-'+p.id+'.webp" alt="">';
 try {
-  const saved = JSON.parse(localStorage.getItem('unveiled-bag'));
+  const saved = JSON.parse(localStorage.getItem('unveiled-maison-bag'));
   if (Array.isArray(saved)) basket = saved.filter(b => b && product(b.id) && typeof b.size === 'string' && Number.isInteger(b.qty) && b.qty > 0);
 } catch {}
 function renderBag() {
@@ -24,7 +24,7 @@ function renderBag() {
     return '<div class="item"><div class="thumb">'+thumb(p)+'</div><div class="info"><h3>'+p.name+'</h3><p></p></div><strong>'+euro(p.price*b.qty)+'</strong><button class="remove" data-remove="'+i+'" aria-label="Remove '+p.name+'">×</button></div>';
   }).join('') : '<p class="empty">Your bag is empty. Explore the collection to begin.</p>';
   $('bagItems').querySelectorAll('.info p').forEach((el,i) => el.textContent = basket[i].size+' / QTY '+basket[i].qty);
-  try { localStorage.setItem('unveiled-bag',JSON.stringify(basket)); } catch {}
+  try { localStorage.setItem('unveiled-maison-bag',JSON.stringify(basket)); } catch {}
 }
 function toast(message) {
   $('toast').textContent=message;show('toast',true);clearTimeout(toastTimer);
@@ -42,7 +42,7 @@ function setMode(mode) {
   });
   const imageMode=mode!=='model';
   show('studioView',imageMode);
-  if(imageMode){$('studioPhoto').src='./'+p.id+'-'+mode+'.webp';$('studioPhoto').alt=p.name+', '+mode+' studio view';}
+  if(imageMode){$('studioPhoto').src='./maison-'+p.id+'.webp';$('studioPhoto').alt=p.name+', studio photograph';}
   show('focusTag',!imageMode);show('viewModes',true);
   document.querySelector('.detail-foot').style.visibility=imageMode?'hidden':'visible';
 }
@@ -67,7 +67,7 @@ function inspectorTop() {
 }
 function openProduct(p) {
   Object.assign(state,{wall:p.wall,selected:p,rotation:0,tilt:0,rail:(CATALOGUE.indexOf(p)%5-2)*2.12});size=null;quantity=1;
-  show('catalogue',false);show('bag',false);$('detail').style.setProperty('--piece-accent',p.accent);sync();
+  show('catalogue',false);show('bag',false);$('detail').style.setProperty('--piece-accent',p.accent);$('detail').dataset.piece=p.id;sync();
   $('sku').textContent='UV-'+String(CATALOGUE.indexOf(p)+1).padStart(3,'0');
   $('detailType').textContent=p.type;$('productName').textContent=p.name;$('price').textContent=euro(p.price);
   $('description').textContent=p.desc;$('swatch').style.background=p.color;
@@ -143,7 +143,7 @@ $('store').addEventListener('wheel',e=>{
 },{passive:false});
 window.addEventListener('keydown',e=>{
   for(const id of ['bag','catalogue'])if(!$(id).classList.contains('hidden')){if(e.key==='Escape')show(id,false);return;}
-  if(e.key==='Escape'){if(state.selected)closeProduct();else navigate(-1);}
+  if(e.key==='Escape'){if(!$('atelier').classList.contains('hidden'))show('atelier',false);else if(state.selected)closeProduct();else navigate(-1);}
   if(e.key==='1'||e.key==='2')navigate(Number(e.key)-1);
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const d=e.key==='ArrowRight'?1:-1;if(state.selected)state.rotation+=d*.32;else stepRail(d);e.preventDefault();}
 });
