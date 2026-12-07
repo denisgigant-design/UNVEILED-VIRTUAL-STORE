@@ -1,4 +1,4 @@
-import * as THREE from './vendor/three.module.min.js';
+import * as THREE from './three.module.min.js';
 import { createShowroom } from './showroom.js';
 
 const $ = id => document.getElementById(id);
@@ -10,7 +10,7 @@ const state = { wall: -1, selected: null, mode: 'model', rail: 0, rotation: 0, t
 let size, quantity, basket = [], scene, toastTimer;
 const walls = [['OUTERWEAR','Five layers designed for the elements.'],['ESSENTIALS','Five foundations for everyday movement.']];
 const product = id => CATALOGUE.find(p => p.id === id);
-const thumb = p => '<img loading="lazy" src="photos/'+p.id+'-front.webp" alt="">';
+const thumb = p => '<img loading="lazy" src="./'+p.id+'-front.webp" alt="">';
 try {
   const saved = JSON.parse(localStorage.getItem('unveiled-bag'));
   if (Array.isArray(saved)) basket = saved.filter(b => b && product(b.id) && typeof b.size === 'string' && Number.isInteger(b.qty) && b.qty > 0);
@@ -42,7 +42,7 @@ function setMode(mode) {
   });
   const imageMode=mode!=='model';
   show('studioView',imageMode);
-  if(imageMode){$('studioPhoto').src='photos/'+p.id+'-'+mode+'.webp';$('studioPhoto').alt=p.name+', '+mode+' studio view';}
+  if(imageMode){$('studioPhoto').src='./'+p.id+'-'+mode+'.webp';$('studioPhoto').alt=p.name+', '+mode+' studio view';}
   show('focusTag',!imageMode);show('viewModes',true);
   document.querySelector('.detail-foot').style.visibility=imageMode?'hidden':'visible';
 }
