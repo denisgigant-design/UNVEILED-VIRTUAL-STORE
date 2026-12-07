@@ -1,5 +1,5 @@
 import * as THREE from './three.module.min.js';
-import { createShowroom } from './showroom.js?v=studio6';
+import { createShowroom } from './showroom.js?v=photo7';
 
 const $ = id => document.getElementById(id);
 const show = (id, on) => $(id).classList.toggle('hidden', !on);
