@@ -1,5 +1,5 @@
 import * as THREE from './three.module.min.js';
-import { createShowroom } from './showroom.js?v=maison3';
+import { createShowroom } from './showroom.js?v=cloth4';
 
 const $ = id => document.getElementById(id);
 const show = (id, on) => $(id).classList.toggle('hidden', !on);
@@ -134,12 +134,14 @@ window.addEventListener('pointermove',e=>{
   }
   active.x=e.clientX;active.y=e.clientY;
 });
-window.addEventListener('pointerup',e=>{if(active&&active.kind==='touch'&&didDrag&&!state.selected){const dx=e.clientX-active.start,dy=e.clientY-active.startY;if(state.wall<0&&dy<-30)navigate(0);else if(state.wall>=0&&Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>28){stepRail(dy<0?1:-1);}else if(state.wall>=0&&Math.abs(dx)>28){const d=dx<0?1:-1;if((d===1&&active.startRail>3.7)||(d===-1&&active.startRail<-3.7))stepRail(d);else state.rail=Math.round((state.rail+4.24)/2.12)*2.12-4.24;}}active=null;setTimeout(()=>didDrag=false,0);});
+let releaseFrame=0;
+function settleFabric(){cancelAnimationFrame(releaseFrame);const selected=state.selected;if(!selected)return;let last=performance.now();function settle(now){if(state.selected!==selected||active)return;const d=Math.min(50,now-last);last=now;const k=state.reduced?0:Math.exp(-d/380);state.rotation*=k;state.tilt*=k;if(Math.abs(state.rotation)+Math.abs(state.tilt)>.008)releaseFrame=requestAnimationFrame(settle);else state.rotation=state.tilt=0;}releaseFrame=requestAnimationFrame(settle);}
+window.addEventListener('pointerup',e=>{if(active&&active.kind==='touch'&&didDrag&&!state.selected){const dx=e.clientX-active.start,dy=e.clientY-active.startY;if(state.wall<0&&dy<-30)navigate(0);else if(state.wall>=0&&Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>28){stepRail(dy<0?1:-1);}else if(state.wall>=0&&Math.abs(dx)>28){const d=dx<0?1:-1;if((d===1&&active.startRail>3.7)||(d===-1&&active.startRail<-3.7))stepRail(d);else state.rail=Math.round((state.rail+4.24)/2.12)*2.12-4.24;}}active=null;settleFabric();setTimeout(()=>didDrag=false,0);});
 $('atelierClose').onclick=()=>show('atelier',false);$('atelierBtn').onclick=()=>show('atelier',true);
-window.addEventListener('pointercancel',()=>{active=null;didDrag=false;});
+window.addEventListener('pointercancel',()=>{active=null;didDrag=false;settleFabric();});
 $('store').addEventListener('wheel',e=>{
   if(!e.target.closest('#scene,.hotspot'))return;e.preventDefault();
-  if(state.selected)state.rotation+=e.deltaY*.005;else if(state.wall<0){if(e.deltaY>0)navigate(0);}else if(performance.now()-wheelAt>340){stepRail(Math.sign(e.deltaX||e.deltaY));wheelAt=performance.now();}
+  if(state.selected){state.rotation=clamp(state.rotation+e.deltaY*.005,-1.2,1.2);settleFabric();}else if(state.wall<0){if(e.deltaY>0)navigate(0);}else if(performance.now()-wheelAt>340){stepRail(Math.sign(e.deltaX||e.deltaY));wheelAt=performance.now();}
 },{passive:false});
 window.addEventListener('keydown',e=>{
   for(const id of ['bag','catalogue'])if(!$(id).classList.contains('hidden')){if(e.key==='Escape')show(id,false);return;}
