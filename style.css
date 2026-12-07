@@ -29,3 +29,5 @@ footer{background:linear-gradient(transparent,#10150ed1)}nav,.bag-button{backgro
  .studio-view{inset:72px 10px calc(100dvh - var(--inspector-top,50dvh) + 41px)}
  .detail{padding:14px;max-height:43dvh}.detail-type{margin-top:7px}
 }
+
+.hotspot.focused .label{opacity:1;transform:translateX(-50%) translateY(0);border-color:#ead9ad88;background:#261e16e8;color:#fff3d8}.hotspot.focused{border-color:transparent}.hotspot.focused .label b{color:#fff1c8}.rail-hint{background:#2e251be0;color:#fff1da}.vignette{background:radial-gradient(ellipse at 50% 45%,transparent 55%,#21180d55 100%)}

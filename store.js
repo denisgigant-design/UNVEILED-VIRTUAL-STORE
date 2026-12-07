@@ -5,6 +5,7 @@ const $ = id => document.getElementById(id);
 const show = (id, on) => $(id).classList.toggle('hidden', !on);
 const euro = n => '€' + n;
 const clamp = THREE.MathUtils.clamp;
+const photoIDs=new Set(['genesis','light']);
 const state = { wall: -1, selected: null, mode: 'model', rail: 0, rotation: 0, tilt: 0, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches };
 let size, quantity, basket = [], scene, toastTimer;
 const walls = [['OUTERWEAR','Five layers designed for the elements.'],['ESSENTIALS','Five foundations for everyday movement.']];
@@ -32,7 +33,7 @@ function toast(message) {
 function setMode(mode) {
   const p=state.selected;
   if (!p) return;
-  const hasModel=!!scene && !scene.failed.has(p.id);
+  const hasModel=!!scene && (photoIDs.has(p.id)||!scene.failed.has(p.id));$('viewModes').querySelector('[data-mode=model]').textContent=photoIDs.has(p.id)?'Live fabric':'360°';document.querySelector('.detail-foot').textContent=photoIDs.has(p.id)?'↔ DRAG TO SWAY FABRIC · FRONT/BACK PHOTOS':'↔ DRAG GARMENT TO ROTATE · 360°';
   if (!hasModel && mode==='model') mode='front';
   state.mode=mode;
   $('viewModes').querySelectorAll('button').forEach(b=>{
@@ -58,7 +59,7 @@ function sync() {
   spots.forEach((s,i)=>s.hidden=!scene||selected||CATALOGUE[i].wall!==wall);
 }
 function navigate(w) {
-  state.wall=w;state.selected=null;state.rail=0;state.rotation=0;state.tilt=0;
+  state.wall=w;state.selected=null;state.rail=-4.24;state.rotation=0;state.tilt=0;
   sync();
 }
 function inspectorTop() {
@@ -100,7 +101,7 @@ $('add').onclick=()=>{
   const p=state.selected;if(!p||!size)return;
   const row=basket.find(b=>b.id===p.id&&b.size===size);
   if(row)row.qty+=quantity;else basket.push({id:p.id,size,qty:quantity});
-  renderBag();toast(quantity+' × '+p.name.split(' / ')[0]+' ADDED TO BAG');
+  renderBag();show('bag',true);toast(quantity+' × '+p.name.split(' / ')[0]+' ADDED TO BAG');
   if(!state.reduced){
     const fly=document.createElement('div'),a=$('add').getBoundingClientRect(),b=$('bagBtn').getBoundingClientRect();
     fly.className='fly';fly.innerHTML=thumb(p);fly.style.left=a.x+'px';fly.style.top=a.y+'px';$('store').append(fly);
@@ -115,7 +116,8 @@ $('checkout').onclick=()=>toast(basket.length?'DEMO CHECKOUT — PAYMENT NOT CON
 function setMotion(){ $('motion').setAttribute('aria-pressed',String(state.reduced));$('motion').querySelector('span').textContent=state.reduced?'OFF':'ON'; }
 $('motion').onclick=()=>{state.reduced=!state.reduced;setMotion();};
 function moveRail(delta){state.rail=clamp(state.rail+delta,-4.24,4.24);}
-$('railPrev').onclick=()=>moveRail(-2.12);$('railNext').onclick=()=>moveRail(2.12);
+let wheelAt=0;function stepRail(d){const i=Math.round((state.rail+4.24)/2.12);const n=i+d;if(n<0&&state.wall===1){navigate(0);state.rail=4.24;}else if(n>4&&state.wall===0){navigate(1);}else state.rail=clamp(n*2.12-4.24,-4.24,4.24);}
+$('railPrev').onclick=()=>stepRail(-1);$('railNext').onclick=()=>stepRail(1);
 let active=null,didDrag=false;
 $('store').addEventListener('pointerdown',e=>{
   if(!scene||!e.target.closest('#scene,.hotspot'))return;
@@ -135,16 +137,16 @@ window.addEventListener('pointerup',()=>{active=null;setTimeout(()=>didDrag=fals
 window.addEventListener('pointercancel',()=>{active=null;didDrag=false;});
 $('store').addEventListener('wheel',e=>{
   if(!e.target.closest('#scene,.hotspot'))return;e.preventDefault();
-  if(state.selected)state.rotation+=e.deltaY*.005;else if(state.wall>=0)moveRail((e.deltaX||e.deltaY)*.008);
+  if(state.selected)state.rotation+=e.deltaY*.005;else if(state.wall<0){if(e.deltaY>0)navigate(0);}else if(performance.now()-wheelAt>340){stepRail(Math.sign(e.deltaX||e.deltaY));wheelAt=performance.now();}
 },{passive:false});
 window.addEventListener('keydown',e=>{
   for(const id of ['bag','catalogue'])if(!$(id).classList.contains('hidden')){if(e.key==='Escape')show(id,false);return;}
   if(e.key==='Escape'){if(state.selected)closeProduct();else navigate(-1);}
   if(e.key==='1'||e.key==='2')navigate(Number(e.key)-1);
-  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const d=e.key==='ArrowRight'?1:-1;if(state.selected)state.rotation+=d*.32;else moveRail(d*2.12);e.preventDefault();}
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const d=e.key==='ArrowRight'?1:-1;if(state.selected)state.rotation+=d*.32;else stepRail(d);e.preventDefault();}
 });
 new ResizeObserver(()=>{if(state.selected)inspectorTop();}).observe($('detail'));
-try {scene=createShowroom($('scene'),state,spots,id=>{if(state.selected?.id===id)setMode('front');});}
+try {scene=createShowroom($('scene'),state,spots,id=>{if(state.selected?.id===id&&!photoIDs.has(id))setMode('front');});}
 catch(error){console.warn('Opening photographic catalogue',error);}
 $('scene').addEventListener('webglcontextlost',e=>{e.preventDefault();scene=null;sync();if(state.selected)setMode('front');});
 setMotion();renderBag();sync();
