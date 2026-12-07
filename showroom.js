@@ -88,10 +88,10 @@ export function createShowroom(canvas,state,spots,onFailure) {
   const slots=CATALOGUE.map((p,i)=>{
     const anchor=new T.Group();walls[p.wall].add(anchor);
     anchor.position.set((i%5-2)*2.12,3.0,.38);
-    hanger(anchor,0,p.kind==='cargo');const display=new T.Group();anchor.add(display);display.position.y=-heights[i]/2;
+    const hangerBack=new T.Group();anchor.add(hangerBack);hangerBack.position.z=-.12;hanger(hangerBack,0,p.kind==='cargo');const display=new T.Group();anchor.add(display);display.position.set(0,-heights[i]/2,.07);
     const halo=mesh(anchor,new T.PlaneGeometry(2.4,2.9),new T.MeshBasicMaterial({map:glowTex,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}),0,-heights[i]/2,-.48);return {anchor,display,halo,body:null,h:heights[i],i};
   });
-  const featured=new T.Group();pedestal.add(featured);featured.position.set(0,2.03,0);featured.scale.setScalar(1.44);featured.rotation.y=-.14;hanger(pedestal,3.265);
+  const featured=new T.Group();pedestal.add(featured);featured.position.set(0,2.03,0);featured.scale.setScalar(1.44);featured.rotation.y=-.14;const heroHanger=new T.Group();pedestal.add(heroHanger);heroHanger.position.z=-.16;hanger(heroHanger,3.265);
   const inspector=new T.Group();room.add(inspector);const selectionShadow=shadow(room,0,.012,0,2.3,1.6);const failed=new Set(),prototypes=new Map();
   block(studio,0,-2.16,-1,22,1.92,22,base);block(studio,0,2,-3.4,19,10,.1,wallMat);shadow(studio,0,-1.185,0,2.25,1.5);
   // Every rail piece is a transparent, flexible photographic surface.
@@ -101,12 +101,16 @@ export function createShowroom(canvas,state,spots,onFailure) {
     const group=new T.Group(), h=heights[i], ratios=[306/433,309/420,304/418,310/416,224/491,331/401,313/415,260/401,191/478,313/442],width=h*ratios[i];
     for(const sign of [1]){
       let tex=fabricTextures.get(p.id);if(!tex){tex=textures.load('./maison-'+p.id+'.webp');tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());fabricTextures.set(p.id,tex);}
-      const geo=new T.PlaneGeometry(width,h,36,48);const base=geo.attributes.position;const flex=new Float32Array(base.count*3),tw=new Float32Array(base.count*3),ripple=new Float32Array(base.count*3);
-      for(let n=0;n<base.count;n++){const x=base.getX(n),y=base.getY(n),weight=Math.pow(Math.max(0,.5-y/h),1.5);const edge=Math.pow(Math.abs(x)/(width*.5),1.6);flex[n*3]=.32*weight;flex[n*3+2]=.24*weight*Math.sin(x*7+y*2);tw[n*3+2]=x*.72*weight;tw[n*3+1]=.055*weight*Math.sin(x*7);ripple[n*3+2]=.15*weight*(.4+.6*edge)*Math.sin(x*12-y*7);ripple[n*3+1]=.045*weight*edge*Math.cos(x*7-y*4);}
+      const regions=p.id==='veil'?[[-1,-.38],[-.38,.38],[.38,1]]:[[-1,1]];
+      for(const [regionIndex,[left,right]] of regions.entries()){
+      const geo=new T.PlaneGeometry(width,h,regions.length===3?18:36,48);const base=geo.attributes.position,uv=geo.attributes.uv;
+      if(regions.length===3){for(let j=0;j<base.count;j++){const row=.5-base.getY(j)/h;const shoulder=.57-.19*T.MathUtils.smoothstep(row,.1,.48);const bounds=[-1,-shoulder,shoulder,1];const x=T.MathUtils.lerp(bounds[regionIndex],bounds[regionIndex+1],uv.getX(j));base.setX(j,x*width*.5);uv.setX(j,(x+1)*.5);}geo.computeVertexNormals();}const flex=new Float32Array(base.count*3),tw=new Float32Array(base.count*3),ripple=new Float32Array(base.count*3);
+      for(let n=0;n<base.count;n++){const x=base.getX(n),y=base.getY(n),weight=Math.pow(Math.max(0,.5-y/h),1.5);const edge=Math.pow(Math.abs(x)/(width*.5),1.6);const row=.5-y/h;const shoulder=.57-.19*T.MathUtils.smoothstep(row,.1,.48);const sleeve=p.id==='veil'?T.MathUtils.smoothstep(Math.abs(x)/(width*.5),shoulder,1)*T.MathUtils.smoothstep(row,.08,.54):0;flex[n*3]=.19*weight+Math.sign(x)*sleeve*.095;flex[n*3+2]=.13*weight*Math.sin(x*7+y*2)+sleeve*.15;tw[n*3+2]=x*.40*weight+Math.sign(x)*sleeve*.12;tw[n*3+1]=.025*weight*Math.sin(x*7)-sleeve*.035;ripple[n*3+2]=.10*weight*(.4+.6*edge)*Math.sin(x*12-y*7)+sleeve*.08*Math.sin(row*7+Math.sign(x));ripple[n*3+1]=.025*weight*edge*Math.cos(x*7-y*4);}
       geo.morphAttributes.position=[flex,tw,ripple].map(a=>new T.BufferAttribute(a,3));geo.morphTargetsRelative=true;
       // Match the lighting normals to each deformation, rather than lighting a flat plane.
       const normal=geo.attributes.normal;geo.morphAttributes.normal=[flex,tw,ripple].map(delta=>{const tmp=new T.BufferGeometry();const pos=base.array.slice();for(let j=0;j<pos.length;j++)pos[j]+=delta[j];tmp.setAttribute('position',new T.BufferAttribute(pos,3));tmp.setIndex(geo.index);tmp.computeVertexNormals();const diff=tmp.attributes.normal.array.slice();for(let j=0;j<diff.length;j++)diff[j]-=normal.array[j];tmp.dispose();return new T.BufferAttribute(diff,3);});
-      const cloth=new T.Mesh(geo,new T.MeshStandardMaterial({map:tex,emissiveMap:tex,emissive:0x35312c,emissiveIntensity:.65,transparent:true,alphaTest:.045,depthWrite:true,roughness:[.6,.89,.83,.88,.79,.78,.92,.75,.73,.85][i],metalness:0,side:T.DoubleSide}));cloth.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:tex,alphaTest:.18,side:T.DoubleSide});cloth.position.z=sign*.018;if(sign<0)cloth.rotation.y=Math.PI;group.add(cloth);
+      const cloth=new T.Mesh(geo,new T.MeshStandardMaterial({map:tex,emissiveMap:tex,emissive:0x35312c,emissiveIntensity:.65,transparent:true,alphaTest:.045,depthWrite:true,roughness:[.6,.89,.83,.88,.79,.78,.92,.75,.73,.85][i],metalness:0,side:T.DoubleSide}));cloth.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:tex,alphaTest:.18,side:T.DoubleSide});cloth.position.z=sign*.018;if(sign<0)cloth.rotation.y=Math.PI;cloth.userData.fabricPart=regions.length===3?['left sleeve','body','right sleeve'][regionIndex]:'body';group.add(cloth);
+      }
     }return group;
   }
   for(const [i,p] of CATALOGUE.entries()){const model=photoCloth(p,i);slots[i].display.add(model);slots[i].body=model.getObjectByProperty('isMesh',true);if(p.id==='zion')featured.add(photoCloth(p,i));}
@@ -131,15 +135,15 @@ export function createShowroom(canvas,state,spots,onFailure) {
     lastRot=state.rotation;lastRail=state.rail;
     function cloth(body,i,picked=false){
       if(!body?.morphTargetInfluences?.length)return;
-      const age=t-pickedAt;const pickup=picked&&!reduced?Math.sin(age*8.2)*Math.exp(-age*1.75)*.83:0;const idle=reduced?0:Math.sin(t*1.8+i)*(picked?.12:.018)+pickup;
+      const age=t-pickedAt;const envelope=reduced?0:Math.pow(Math.max(0,1-age/1.1),2);const pickup=picked?Math.sin(age*12)*envelope*.63:0;const idle=pickup;
       body.morphTargetInfluences[0]=T.MathUtils.clamp(((picked?-lag:lag*.07)+idle)*stiffness[i],-1,1);
-      body.morphTargetInfluences[1]=T.MathUtils.clamp(((picked?twist:twist*.08)+idle*.6)*stiffness[i],-1,1);body.morphTargetInfluences[2]=reduced?0:T.MathUtils.clamp((picked?(Math.sin(age*10.4-1.1)*Math.exp(-age*1.8)*.62+lag*.7+twist*.3):Math.sin(t*1.4+i)*.015)*stiffness[i],-1,1);if(body.material?.emissiveMap)body.material.emissiveIntensity=picked?.5:.48;
+      body.morphTargetInfluences[1]=T.MathUtils.clamp(((picked?twist:twist*.08)+idle*.6)*stiffness[i],-1,1);body.morphTargetInfluences[2]=reduced?0:T.MathUtils.clamp((picked?(Math.sin(age*12-1.1)*envelope*.48+lag*.7+twist*.3):0)*stiffness[i],-1,1);if(body.material?.emissiveMap)body.material.emissiveIntensity=picked?.5:.48;
     }
     inspector.visible=!!selected&&state.mode==='model';selectionShadow.visible=inspector.visible;
     if(selected){
       const i=CATALOGUE.indexOf(selected),slot=slots[i],g=walls[selected.wall];selectedMix=T.MathUtils.lerp(selectedMix,1,reduced?1:1-Math.exp(-4.7*dt));
-      const local=vec(slot.anchor.position.x,3-slot.h/2,.38+.72*selectedMix);g.localToWorld(local);inspector.position.copy(local);selectionShadow.position.set(local.x,.372,local.z);
-      const age=t-pickedAt,decay=reduced?0:Math.exp(-age*1.1),orbit=age*5.5;const targetX=reduced?0:(state.tilt*.75+Math.sin(orbit)*decay*.20),targetY=reduced?0:(Math.sin(state.rotation)*.48+Math.sin(orbit+.8)*decay*.33),targetZ=reduced?0:(-Math.sin(orbit-1)*decay*.10+lag*.09);const smooth=reduced?1:1-Math.exp(-11*dt);turnX=T.MathUtils.lerp(turnX,targetX,smooth);turnY=T.MathUtils.lerp(turnY,targetY,smooth);turnZ=T.MathUtils.lerp(turnZ,targetZ,smooth);inspector.position.y+=selectedMix*.09+(reduced?0:Math.sin(t*1.8)*.018+Math.sin(age*7)*decay*.045);inspector.rotation.set(turnX,g.rotation.y+turnY,turnZ,'YXZ');
+      const local=vec(slot.anchor.position.x,3-slot.h/2,.45+.55*selectedMix);g.localToWorld(local);inspector.position.copy(local);selectionShadow.position.set(local.x,.372,local.z);
+      const age=t-pickedAt,decay=reduced?0:Math.pow(Math.max(0,1-age/1.15),2),orbit=age*10;const targetX=reduced?0:(state.tilt*.75+Math.sin(orbit)*decay*.20),targetY=reduced?0:(Math.sin(state.rotation)*.48+Math.sin(orbit+.8)*decay*.33),targetZ=reduced?0:(-Math.sin(orbit-1)*decay*.10+lag*.09);const smooth=reduced?1:1-Math.exp(-11*dt);turnX=T.MathUtils.lerp(turnX,targetX,smooth);turnY=T.MathUtils.lerp(turnY,targetY,smooth);turnZ=T.MathUtils.lerp(turnZ,targetZ,smooth);inspector.position.y+=selectedMix*.09+Math.sin(age*10)*decay*.035;inspector.rotation.set(turnX,g.rotation.y+turnY,turnZ,'YXZ');
       key.position.copy(local).add(vec(Math.sin(g.rotation.y)*1.15,2.15,Math.cos(g.rotation.y)*1.15));key.target.position.copy(local);key.intensity=(8+Math.abs(turnY)*1.1)*selectedMix;spill.position.copy(local).add(vec(0,-.35,.2));spill.color.set(selected.color);spill.intensity=2.3*selectedMix;
       inspector.traverse(o=>{if(o.isMesh)cloth(o,i,true);});
     }
@@ -151,7 +155,7 @@ export function createShowroom(canvas,state,spots,onFailure) {
     }else{
       const group=walls[wall],distance=mobile?5.7:Math.max(5.5,Math.min(7.7,10/(w/h)));
       const selection=selected?selectedMix:0;
-      eye.set(state.rail,1.96,distance+selection*.1);aim.set(state.rail+(!mobile?selection*.75:0),1.88-(mobile?selection*.13:0),.38);
+      const chosen=selected?slots[CATALOGUE.indexOf(selected)]:null;const centerY=chosen?3-chosen.h/2+.09:1.88;const fit=chosen?Math.max(distance,chosen.h/(2*Math.tan(T.MathUtils.degToRad(cam.fov/2))*(mobile?.49:.62))+.72):distance;eye.set(state.rail,1.96,T.MathUtils.lerp(distance,fit,selection));aim.set(state.rail,T.MathUtils.lerp(1.88,centerY,selection),.38);
       group.localToWorld(eye);group.localToWorld(aim);
     }
     cam.position.lerp(eye,blend);look.lerp(aim,blend);cam.lookAt(look);cam.updateMatrixWorld();
@@ -159,7 +163,7 @@ export function createShowroom(canvas,state,spots,onFailure) {
       const i=slot.i;slot.display.traverse(o=>{if(o.isMesh)cloth(o,i);});slot.display.visible=!(selected&&selected.id===CATALOGUE[i].id&&inspectionMesh&&state.mode==='model');
       const focused=wall===CATALOGUE[i].wall&&Math.abs(state.rail-slot.anchor.position.x)<1.06;
       slot.halo.material.color.set(CATALOGUE[i].accent);slot.halo.material.opacity=T.MathUtils.lerp(slot.halo.material.opacity,focused?.43:0,blend);spots[i].classList.toggle('focused',focused&&!selected);
-      slot.anchor.rotation.z=reduced?0:(wall===CATALOGUE[i].wall?lag*.065:0)+Math.sin(t*1.25+i)*.004;
+      slot.anchor.rotation.z=reduced?0:(wall===CATALOGUE[i].wall?lag*.045:0);
       if(wall!==CATALOGUE[i].wall)continue;
       slot.display.getWorldPosition(projected);top.copy(projected);bottom.copy(projected);
       top.y+=slot.h/2;bottom.y-=slot.h/2;
