@@ -1,5 +1,5 @@
 import * as THREE from './three.module.min.js';
-import { createShowroom } from './showroom.js?v=studio5';
+import { createShowroom } from './showroom.js?v=studio6';
 
 const $ = id => document.getElementById(id);
 const show = (id, on) => $(id).classList.toggle('hidden', !on);
@@ -42,7 +42,7 @@ function setMode(mode) {
   });
   const imageMode=mode!=='model';
   show('studioView',imageMode);
-  if(imageMode){$('studioPhoto').src='./maison-'+p.id+'.webp';$('studioPhoto').alt=p.name+', studio photograph';}
+  if(imageMode){$('studioPhoto').src='./maison-'+p.id+'.webp?v=studio6';$('studioPhoto').alt=p.name+', studio photograph';}
   show('focusTag',!imageMode);show('viewModes',true);
   document.querySelector('.detail-foot').style.visibility=imageMode?'hidden':'visible';
 }

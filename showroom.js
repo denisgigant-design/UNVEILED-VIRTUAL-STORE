@@ -98,9 +98,9 @@ export function createShowroom(canvas,state,spots,onFailure) {
   const photoIDs=new Set(CATALOGUE.map(p=>p.id));
   const fabricTextures=new Map();
   function photoCloth(p,i){
-    const group=new T.Group(), h=heights[i], ratios=[306/433,309/420,304/418,310/416,224/491,331/401,313/415,260/401,191/478,313/442],width=h*ratios[i];
+    const group=new T.Group(), h=heights[i], ratios=[931/1283,309/420,304/418,310/416,224/491,331/401,313/415,260/401,191/478,313/442],width=h*ratios[i];
     for(const sign of [1]){
-      let tex=fabricTextures.get(p.id);if(!tex){tex=textures.load('./maison-'+p.id+'.webp');tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());fabricTextures.set(p.id,tex);}
+      let tex=fabricTextures.get(p.id);if(!tex){tex=textures.load('./maison-'+p.id+'.webp?v=studio6');tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());fabricTextures.set(p.id,tex);}
       const regions=p.id==='veil'?[[-1,-.38],[-.38,.38],[.38,1]]:[[-1,1]];
       for(const [regionIndex,[left,right]] of regions.entries()){
       const geo=new T.PlaneGeometry(width,h,regions.length===3?18:36,48);const base=geo.attributes.position,uv=geo.attributes.uv;
