@@ -1,5 +1,5 @@
-import * as T from './vendor/three.module.min.js';
-import { GLTFLoader } from './vendor/GLTFLoader.js';
+import * as T from './three.module.min.js';
+import { GLTFLoader } from './GLTFLoader.js';
 
 const heights=[1.84,1.68,1.73,1.82,2.22,1.47,1.65,1.44,2.03,1.70];
 const stiffness=[.9,.65,.44,.74,.98,1.12,.87,.52,.79,1.02];
@@ -48,7 +48,7 @@ export function createShowroom(canvas,state,spots,onFailure) {
   room.background=new T.Color(0xb99b77);room.fog=new T.FogExp2(0xb99b77,.012);
   studio.background=new T.Color(0x434a3c);
   lighting(room);lighting(studio);
-  const textures=new T.TextureLoader(); const wallMat=surface(0xffffff); wallMat.map=textures.load('photos/limestone-wall.webp');wallMat.map.colorSpace=T.SRGBColorSpace; const floorTex=textures.load('photos/limestone-floor.webp');floorTex.colorSpace=T.SRGBColorSpace;floorTex.wrapS=floorTex.wrapT=T.RepeatWrapping;floorTex.repeat.set(3,5);
+  const textures=new T.TextureLoader(); const wallMat=surface(0xffffff); wallMat.map=textures.load('./limestone-wall.webp');wallMat.map.colorSpace=T.SRGBColorSpace; const floorTex=textures.load('./limestone-floor.webp');floorTex.colorSpace=T.SRGBColorSpace;floorTex.wrapS=floorTex.wrapT=T.RepeatWrapping;floorTex.repeat.set(3,5);
   const floor=surface(0xb8a28d,.78),dark=surface(0x332c25),metal=surface(0x7f7362,.38,.65),base=surface(0xb39e80,.75,.05);floor.map=floorTex;
   const light=new T.MeshBasicMaterial({color:0xfff1c5,toneMapped:false});
   block(room,0,-.18,0,37,.34,32,floor);
@@ -98,7 +98,7 @@ export function createShowroom(canvas,state,spots,onFailure) {
   const queue=[2,0,1,3,4,5,6,7,8,9];
   async function loadNext(){
     while(queue.length){const p=CATALOGUE[queue.shift()];
-      try {const gltf=await loader.loadAsync('./models/'+p.id+'.glb');install(p,gltf.scene);}
+      try {const gltf=await loader.loadAsync('./'+p.id+'.glb');install(p,gltf.scene);}
       catch(error){failed.add(p.id);onFailure(p.id);console.warn(p.id+' could not be displayed in 3D',error);}
     }
   }
@@ -107,7 +107,7 @@ export function createShowroom(canvas,state,spots,onFailure) {
   function photoCloth(p,i){
     const group=new T.Group(), h=heights[i], width=h*(p.id==='light'?552/566:586/662);
     for(const [side,sign] of [['front',1],['back',-1]]){
-      const tex=textures.load('photos/'+p.id+'-'+side+'.webp');tex.colorSpace=T.SRGBColorSpace;
+      const tex=textures.load('./'+p.id+'-'+side+'.webp');tex.colorSpace=T.SRGBColorSpace;
       const geo=new T.PlaneGeometry(width,h,30,40);const base=geo.attributes.position;const flex=new Float32Array(base.count*3),tw=new Float32Array(base.count*3);
       for(let n=0;n<base.count;n++){const x=base.getX(n),y=base.getY(n),weight=Math.pow(Math.max(0,.5-y/h),1.5);flex[n*3]=.14*weight;flex[n*3+2]=.13*weight*Math.sin(x*7);tw[n*3+2]=x*.42*weight;}
       geo.morphAttributes.position=[new T.BufferAttribute(flex,3),new T.BufferAttribute(tw,3)];geo.morphTargetsRelative=true;
