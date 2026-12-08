@@ -599,7 +599,6 @@ function controls(element) {
 function fallback(error) {
   console.warn('3D showroom switched to image previews.', error);
   document.documentElement.classList.remove('glb-live');
-  window.dispatchEvent(new Event('perfume-ready'));
   stage.removeEventListener('pointermove', trackLighting);
   stage.removeEventListener('pointerdown', trackLighting);
   stage.removeEventListener('pointerup', releaseLighting);
@@ -611,6 +610,7 @@ function fallback(error) {
   water?.dispose();
   renderer?.dispose();
   delete window.Perfume3D;
+  window.dispatchEvent(new Event('perfume-ready'));
 }
 
 function reflectionPanels(environment) {
@@ -670,6 +670,7 @@ async function start() {
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.autoUpdate=false;
     renderer.shadowMap.needsUpdate=true;
+    placeProducts();
     shelves=createWall();
     const loader = new GLTFLoader();
     await Promise.all(products.map(product => loadBottle(product, loader)));
