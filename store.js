@@ -86,7 +86,7 @@ function readScroll(){
     else if(state.selected)return;
   }
   if(state.selected&&(Math.round(value)!==CATALOGUE.indexOf(state.selected)||scrollY>start+distance+12||scrollY<start-12))closeProduct(false);
-  if(!state.selected){state.rail=value;syncRail();}
+  if(!state.selected&&Math.abs(state.rail-value)>.0001){state.rail=value;syncRail();}
 }
 function pulse(kind,p=state.selected||CATALOGUE[Math.round(state.rail)]){playTone(kind,p);state.pulseId=p.id;state.pulseKind=kind;state.pulse++;$('stage').classList.remove('react');void $('stage').offsetWidth;$('stage').classList.add('react');}
 resizeJourney();window.addEventListener('resize',()=>{resizeJourney();readScroll();},{passive:true});
