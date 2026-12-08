@@ -35,6 +35,25 @@ jobs:
             await page.screenshot({path:'screenshots/'+name+'-selected.png'});
             await page.close();
           }
+          for(const [name,width,height] of [['desktop',1600,900],['mobile',412,880]]){
+            const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1});
+            const errors=[];
+            page.on('pageerror',e=>errors.push(e.message));
+            page.on('console',m=>{if(m.type()==='error')console.log(name,m.text());});
+            await page.goto('http://127.0.0.1:8765/perfumes/index.html?view='+name,{waitUntil:'domcontentloaded'});
+            await page.waitForFunction(()=>document.documentElement.classList.contains('glb-live')&&document.documentElement.classList.contains('room-texture-live'),{},{timeout:60000});
+            await page.screenshot({path:'screenshots/perfumes-'+name+'.png'});
+            for(const key of ['galet','rose']){
+              await page.locator('.gallery-bay.'+key).click();
+              await page.waitForTimeout(3000);
+              if(await page.locator('#stage').getAttribute('data-state')!==key)throw new Error('Failed to select '+key);
+              await page.screenshot({path:'screenshots/perfumes-'+name+'-'+key+'.png'});
+              await page.locator('#back').click();
+              await page.waitForTimeout(1650);
+            }
+            if(errors.length)throw new Error(errors.join('\n'));
+            await page.close();
+          }
           await browser.close();
           JS
       - uses: actions/upload-artifact@v4
