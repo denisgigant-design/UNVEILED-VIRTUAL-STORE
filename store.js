@@ -1,4 +1,4 @@
-import {createShowroom} from './showroom.js?v=maison10';
+import {createShowroom} from './showroom.js?v=maison11';
 
 const $=id=>document.getElementById(id);
 const show=(id,visible)=>{$(id).hidden=!visible;};
