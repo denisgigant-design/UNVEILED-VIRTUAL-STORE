@@ -1,4 +1,4 @@
-import {createShowroom} from './showroom.js?v=maison4';
+import {createShowroom} from './showroom.js?v=maison5';
 
 const $=id=>document.getElementById(id);
 const show=(id,visible)=>{$(id).hidden=!visible;};
@@ -20,7 +20,7 @@ const spots=CATALOGUE.map(p=>{
   const b=document.createElement('button');b.className='hotspot';b.hidden=true;
   b.setAttribute('aria-label',p.name+', '+euro(p.price));
   b.innerHTML='<span class="label">'+label(p)+' · '+euro(p.price)+'</span>';
-  b.onclick=e=>{if(!e.detail||performance.now()>ignoreClickUntil)openProduct(p);};
+  b.onclick=e=>{if(!e.detail||performance.now()>ignoreClickUntil)toggleProduct(p);};
   $('hotspots').append(b);return b;
 });
 function ensureScene(){
@@ -31,7 +31,7 @@ function ensureScene(){
 }
 const stops=CATALOGUE.map((p,i)=>{
   const button=document.createElement('button');button.setAttribute('aria-label','Centre '+p.name);
-  button.onclick=()=>{if(state.selected)closeProduct(false);navigate(i);};
+  button.onclick=()=>{if(state.selected)openProduct(p,{focus:false,smooth:true});else navigate(i);};
   $('railStops').append(button);return button;
 });
 function syncRail(){
@@ -46,7 +46,7 @@ function sync(){
   const p=state.selected,live=!!scene&&!state.contextLost;
   $('store').classList.toggle('has-selection',!!p);$('detail').inert=!p;
   show('railHint',!p);show('fallback',attempted&&!live);
-  spots.forEach(s=>s.hidden=!live||!!p);syncRail();
+  spots.forEach((s,i)=>{s.hidden=!live;s.setAttribute('aria-pressed',String(CATALOGUE[i]===p));});syncRail();
 }
 const journey=$('railJourney');
 let scrollTarget=null;
@@ -66,14 +66,14 @@ function navigate(i,instant=false){
   window.scrollTo({top:target,behavior:instant||state.reduced?'instant':'smooth'});
 }
 function readScroll(){
-  if(drag)return;
+  if(drag?.axis==='x')return;
   const {start,distance}=metrics();
   const value=limit((scrollY-start)/distance*(CATALOGUE.length-1),0,CATALOGUE.length-1);
   if(scrollTarget!==null){
     if(Math.abs(value-scrollTarget)<.055)scrollTarget=null;
     else if(state.selected)return;
   }
-  if(state.selected&&Math.round(value)!==CATALOGUE.indexOf(state.selected))closeProduct(false);
+  if(state.selected&&(Math.round(value)!==CATALOGUE.indexOf(state.selected)||scrollY>start+distance+12||scrollY<start-12))closeProduct(false);
   if(!state.selected){state.rail=value;syncRail();}
 }
 function pulse(kind){state.pulseKind=kind;state.pulse++;$('stage').classList.remove('react');void $('stage').offsetWidth;$('stage').classList.add('react');}
@@ -81,7 +81,8 @@ resizeJourney();window.addEventListener('resize',()=>{resizeJourney();readScroll
 window.addEventListener('scroll',readScroll,{passive:true});
 window.addEventListener('wheel',()=>{scrollTarget=null;},{passive:true});
 window.addEventListener('touchstart',()=>{scrollTarget=null;},{passive:true});
-function openProduct(p){
+function toggleProduct(p){if(state.selected===p)closeProduct(false);else openProduct(p,{focus:false,smooth:true});}
+function openProduct(p,{focus=true,smooth=false}={}){
   for(const id of ['catalogue','bag'])if($(id).open)$(id).close();
   cancelAnimationFrame(release);ensureScene();Object.assign(state,{rail:CATALOGUE.indexOf(p),selected:p,rotation:0,tilt:0,mode:'model'});size=null;quantity=1;
   $('sku').textContent='COLLECTION I / UV–'+String(CATALOGUE.indexOf(p)+1).padStart(3,'0');
@@ -89,7 +90,7 @@ function openProduct(p){
   
   $('sizes').innerHTML=(p.kind==='cargo'?['28','30','32','34','36']:['XS','S','M','L','XL']).map(s=>'<button data-size="'+s+'" aria-pressed="false">'+s+'</button>').join('');
   $('sizeHint').textContent='Select a size';$('add').disabled=true;$('add').innerHTML='Add to bag <span>↗︎</span>';
-  sync();navigate(CATALOGUE.indexOf(p),true);pulse('select');$('closeDetail').focus({preventScroll:true});
+  sync();navigate(CATALOGUE.indexOf(p),!smooth);pulse('select');if(focus)$('closeDetail').focus({preventScroll:true});
 }
 function closeProduct(restoreFocus=true){
   const p=state.selected;if(!p)return;state.selected=null;state.mode='model';state.rotation=state.tilt=0;sync();
@@ -137,59 +138,58 @@ function motion(){
   document.documentElement.classList.toggle('still',state.reduced);
 }
 $('motion').onclick=()=>{state.reduced=!state.reduced;motion();};
-function step(d){if(state.selected)closeProduct(false);navigate(limit(Math.round(state.rail)+d,0,CATALOGUE.length-1));}
+function step(d){const current=Math.round(state.rail),next=limit(current+d,0,CATALOGUE.length-1);if(next===current)return;if(state.selected)openProduct(CATALOGUE[next],{focus:false,smooth:true});else navigate(next);}
 $('railPrev').onclick=()=>step(-1);$('railNext').onclick=()=>step(1);
 $('inspectCurrent').onclick=()=>openProduct(CATALOGUE[Math.round(state.rail)]);
-function settle(){
-  cancelAnimationFrame(release);
-  let t=performance.now();
-  function frame(now){
-    const decay=state.reduced?0:Math.exp(-(now-t)/145);t=now;state.rotation*=decay;state.tilt*=decay;
-    if(Math.abs(state.rotation)+Math.abs(state.tilt)>.002)release=requestAnimationFrame(frame);else state.rotation=state.tilt=0;
-  }release=requestAnimationFrame(frame);
-}
+// The rail owns horizontal gestures only. Vertical gestures remain native page scroll.
 $('stage').addEventListener('pointerdown',e=>{
-  if(!e.target.closest('#scene,.hotspot')||drag||e.button!==0)return;scrollTarget=null;
-  cancelAnimationFrame(release);drag={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,rail:state.rail,moved:false};
+  if(!e.target.closest('#scene,.hotspot')||drag||e.button!==0)return;
+  scrollTarget=null;cancelAnimationFrame(release);
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,rail:state.rail,axis:null,selected:!!state.selected};
 });
 window.addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id)return;
-  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved||=Math.hypot(dx,dy)>7;
-  if(drag.moved&&Math.abs(dx)<Math.abs(dy)&&!state.selected)return;
-  if(drag.moved&&state.selected){state.rotation=limit(state.rotation+(e.clientX-drag.lastX)*.013,-1.2,1.2);state.tilt=limit(state.tilt+(e.clientY-drag.lastY)*.008,-.6,.6);}
-  else if(drag.moved){state.rail=limit(drag.rail-dx/Math.max(82,$('stage').clientWidth*.16),0,CATALOGUE.length-1);syncRail();}
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   drag.lastX=e.clientX;drag.lastY=e.clientY;
+  if(!drag.axis&&Math.hypot(dx,dy)>9){
+    drag.axis=Math.abs(dx)>Math.abs(dy)*1.12?'x':'y';
+    ignoreClickUntil=performance.now()+350;
+    if(drag.axis==='y'){if(state.selected)closeProduct(false);readScroll();}
+  }
+  if(drag.axis==='x'&&!drag.selected){
+    state.rail=limit(drag.rail-dx/Math.max(100,$('stage').clientWidth*.28),0,CATALOGUE.length-1);syncRail();
+  }
 });
 function releaseDrag(e){
   if(!drag||e.pointerId!==drag.id)return;
-  if(drag.moved&&Math.abs(drag.lastX-drag.x)<Math.abs(drag.lastY-drag.y)&&!state.selected){drag=null;readScroll();return;}
-  if(drag.moved){
-    ignoreClickUntil=performance.now()+220;
-    if(!state.selected){
-      const delta=drag.lastX-drag.x;
-      const start=Math.round(drag.rail),end=Math.round(state.rail);state.rail=end;
-      if(e.type==='pointerup'&&start===end&&Math.abs(delta)>30)step(delta<0?1:-1);else navigate(end);
-    }else settle();
-  }drag=null;
+  const d=drag;drag=null;
+  if(!d.axis)return;
+  ignoreClickUntil=performance.now()+350;
+  if(d.axis==='y'){readScroll();return;}
+  const dx=d.lastX-d.x,first=Math.round(d.rail);
+  if(e.type==='pointercancel'){if(!d.selected)navigate(first);return;}
+  if(d.selected){if(Math.abs(dx)>28)step(dx<0?1:-1);return;}
+  let next=Math.round(state.rail);
+  if(next===first&&Math.abs(dx)>28)next=limit(first+(dx<0?1:-1),0,CATALOGUE.length-1);
+  navigate(next);
 }
 window.addEventListener('pointerup',releaseDrag);window.addEventListener('pointercancel',releaseDrag);
+$('scene').addEventListener('click',e=>{
+  if(state.selected&&performance.now()>ignoreClickUntil)closeProduct(false);
+});
 $('stage').addEventListener('wheel',e=>{
   if(!e.target.closest('#scene,.hotspot')||!scene)return;
   const horizontal=Math.abs(e.deltaX)>Math.abs(e.deltaY);
-  if(!horizontal&&!e.shiftKey)return;
+  if(!horizontal&&!e.shiftKey){if(state.selected)closeProduct(false);return;}
   const d=horizontal?e.deltaX:e.deltaY;
-  if(!state.selected&&((state.rail===0&&d<0)||(state.rail===CATALOGUE.length-1&&d>0)))return;
-  e.preventDefault();
-  if(state.selected){state.rotation=limit(state.rotation+d*.004,-1,1);settle();}
-  else if(d&&performance.now()-wheelAt>360){wheelAt=performance.now();step(Math.sign(d));}
+  if(!d)return;e.preventDefault();
+  if(performance.now()-wheelAt>320){wheelAt=performance.now();step(Math.sign(d));}
 },{passive:false});
 window.addEventListener('keydown',e=>{
   if(document.querySelector('dialog[open]'))return;
   if(e.key==='Escape'&&state.selected){closeProduct();return;}
   if(state.inView&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){
-    const d=e.key==='ArrowRight'?1:-1;
-    if(state.selected&&state.mode==='model'){state.rotation=limit(state.rotation+d*.5,-1,1);settle();}else if(!state.selected)step(d);
-    e.preventDefault();
+    step(e.key==='ArrowRight'?1:-1);e.preventDefault();
   }
 });
 $('scene').addEventListener('webglcontextlost',e=>{e.preventDefault();state.contextLost=true;sync();});
