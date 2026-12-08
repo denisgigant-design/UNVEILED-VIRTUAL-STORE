@@ -155,3 +155,19 @@ dialog{inset:0 0 0 auto;position:fixed;margin:0;height:100%;max-height:100dvh;wi
 @media(max-width:700px){:root{--mast-h:62px}.mast{padding-inline:13px;gap:8px}.mast .brand{gap:6px}.mast .brand img:first-child{width:34px;height:34px}.mast .brand img:last-child{width:124px;max-height:34px}.mast nav{display:none}.mast-tools{gap:15px}.mast-tools button{min-height:44px;font-size:12px}.showroom-heading{top:calc(var(--mast-h) + 9px)}.room-mark{top:calc(var(--mast-h) + 8%);left:58%}.rail-settings{gap:8px}.rail-settings button{font-size:9px}.rail-instruction{display:none}.rail-foot{padding-inline:10px;gap:5px}#railStops{gap:1px}#railStops button{width:12px}#bag{inset:auto 0 0;width:100%;height:auto;max-height:83dvh;max-width:none;border:1px solid color-mix(in srgb,var(--piece-accent) 40%,transparent);border-radius:24px 24px 0 0;padding:24px 20px max(20px,env(safe-area-inset-bottom));overflow-y:auto}}
 @media(max-height:500px) and (orientation:landscape){:root{--mast-h:56px}.mast .brand img:first-child{width:36px;height:36px}.mast .brand img:last-child{width:145px}.showroom-heading{top:calc(var(--mast-h) + 5px)}.room-mark{display:none}.rail-settings button{min-height:24px}}
 @media(prefers-reduced-motion:reduce){.mast,#showroom,#bag{transition:none}}
+
+/* MAISON 09 — one continuous photographic showroom, no selection lights. */
+#railJourney{--room-height:min(100svh,56.25vw);--room-image:url('editorial/maison-room-desktop.webp?v=maison9');height:calc(var(--room-height) + var(--journey-distance));background:#211710}
+#showroom{height:var(--room-height);top:0;background-color:#443021;background-image:var(--room-image);background-position:top center;background-repeat:no-repeat;background-size:100% 100%}
+.experience,.has-selection .experience,.stage{background:transparent}
+.architecture,.room-mark,.room-light,.room-vignette{display:none!important}
+.control-deck:after,.control-deck:before{display:none}
+.control-deck{background:linear-gradient(180deg,#20150e35,#19120ec4);backdrop-filter:blur(8px)}
+.has-selection .control-deck{background:linear-gradient(105deg,color-mix(in srgb,var(--piece-tone) 30%,#17141195),#20171380 70%,#171411b5);backdrop-filter:blur(12px)}
+.rail-foot{background:#171411d9;backdrop-filter:blur(8px)}
+.showroom-heading{top:calc(var(--mast-h) + 10px)}
+@media(orientation:portrait){
+  #railJourney{--room-height:100svh;--room-image:url('editorial/maison-room-mobile.webp?v=maison9')}
+  #showroom{background-size:cover;background-position:left center}
+}
+@media(max-height:500px) and (orientation:landscape){.showroom-heading{top:calc(var(--mast-h) + 4px)}}
