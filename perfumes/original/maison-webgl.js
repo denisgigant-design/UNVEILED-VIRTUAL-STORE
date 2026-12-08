@@ -17,7 +17,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const scene = new Scene();
 const camera = new PerspectiveCamera(34, 1, .07, 65);
 // Five tall slots share one continuous facade at every viewport size.
-const lighting={"aim":3,"shelf":74,"selection":105,"key":59,"distance":52,"bounce":238,"reflection":178,"liquidSaturation":130,"liquidOpacity":20,"liquidTransmission":115,"liquidLight":126,"bounceSaturation":170,"floorBounce":100,"frontDistance":158,"frontAim":-13,"front_galet":61,"front_rose":79,"front_iris":97,"front_terre":94,"front_nacre":79};
+const lighting={"aim":3,"shelf":74,"selection":105,"key":59,"distance":52,"bounce":238,"reflection":178,"liquidSaturation":200,"liquidOpacity":0,"liquidTransmission":55,"liquidLight":129,"bounceSaturation":170,"floorBounce":100,"frontDistance":220,"frontAim":-25,"front_galet":300,"front_rose":300,"front_iris":300,"front_terre":300,"front_nacre":300};
 const whiteShelfGain = .75;
 const colourBounceGain = 1.15;
 const BAY = {width:2.40, height:5.80, columns:5, step:2.96};
