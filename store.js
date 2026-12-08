@@ -79,7 +79,7 @@ function readScroll(){
 function pulse(kind){state.pulseKind=kind;state.pulse++;$('stage').classList.remove('react');void $('stage').offsetWidth;$('stage').classList.add('react');}
 resizeJourney();window.addEventListener('resize',()=>{resizeJourney();readScroll();},{passive:true});
 window.addEventListener('scroll',readScroll,{passive:true});
-window.addEventListener('wheel',()=>{scrollTarget=null;},{passive:true});
+window.addEventListener('wheel',e=>{if(!e.shiftKey&&Math.abs(e.deltaY)>=Math.abs(e.deltaX))scrollTarget=null;},{passive:true});
 window.addEventListener('touchstart',()=>{scrollTarget=null;},{passive:true});
 function toggleProduct(p){if(state.selected===p)closeProduct(false);else openProduct(p,{focus:false,smooth:true});}
 function openProduct(p,{focus=true,smooth=false}={}){
@@ -144,7 +144,7 @@ $('inspectCurrent').onclick=()=>openProduct(CATALOGUE[Math.round(state.rail)]);
 // The rail owns horizontal gestures only. Vertical gestures remain native page scroll.
 $('stage').addEventListener('pointerdown',e=>{
   if(!e.target.closest('#scene,.hotspot')||drag||e.button!==0)return;
-  scrollTarget=null;cancelAnimationFrame(release);
+  cancelAnimationFrame(release);
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,rail:state.rail,axis:null,selected:!!state.selected};
 });
 window.addEventListener('pointermove',e=>{
@@ -154,7 +154,7 @@ window.addEventListener('pointermove',e=>{
   if(!drag.axis&&Math.hypot(dx,dy)>9){
     drag.axis=Math.abs(dx)>Math.abs(dy)*1.12?'x':'y';
     ignoreClickUntil=performance.now()+350;
-    if(drag.axis==='y'){if(state.selected)closeProduct(false);readScroll();}
+    if(drag.axis==='y'){scrollTarget=null;if(state.selected)closeProduct(false);readScroll();}
   }
   if(drag.axis==='x'&&!drag.selected){
     state.rail=limit(drag.rail-dx/Math.max(100,$('stage').clientWidth*.28),0,CATALOGUE.length-1);syncRail();
@@ -180,7 +180,7 @@ $('scene').addEventListener('click',e=>{
 $('stage').addEventListener('wheel',e=>{
   if(!e.target.closest('#scene,.hotspot')||!scene)return;
   const horizontal=Math.abs(e.deltaX)>Math.abs(e.deltaY);
-  if(!horizontal&&!e.shiftKey){if(state.selected)closeProduct(false);return;}
+  if(!horizontal&&!e.shiftKey){scrollTarget=null;if(state.selected)closeProduct(false);return;}
   const d=horizontal?e.deltaX:e.deltaY;
   if(!d)return;e.preventDefault();
   if(performance.now()-wheelAt>320){wheelAt=performance.now();step(Math.sign(d));}
