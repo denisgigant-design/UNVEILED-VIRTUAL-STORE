@@ -78,9 +78,12 @@ function bindRoomLighting(material){
         float x=(photo.x-slot.x)/max(.001,slot.y);
         float y=(slot.z-photo.y)/max(.001,slot.z-roomSpillTops[i]);
         float mask=(1.0-smoothstep(.43,.50,abs(x)))*smoothstep(-.02,.06,y)*(1.0-smoothstep(.68,.96,y));
-        float edge=exp(-pow((abs(x)-.35)/.105,2.0));
-        float centerGlow=exp(-pow(x/.31,2.0))*0.28;
-        float falloff=exp(-pow((y-.24)/.28,2.0));
+        float edgeDist=(abs(x)-.35)/.105;
+        float centerDist=x/.31;
+        float verticalDist=(y-.24)/.28;
+        float edge=exp(-edgeDist*edgeDist);
+        float centerGlow=exp(-centerDist*centerDist)*0.28;
+        float falloff=exp(-verticalDist*verticalDist);
         float directional=1.0+sign(x)*roomSpillBias[i];
         float energy=(edge*directional+centerGlow)*falloff*mask*roomSpillStrength[i];
         vec3 tint=roomSpillColors[i];
@@ -304,10 +307,6 @@ const satinMap = satinBump();
 
 // Cleft stone lies inside precisely cut recesses. World-space UVs continue over
 // adjacent architectural pieces and the displacement fades out at their edges.
-function sideSpillTexture(){
-  const c=document.createElement('canvas');c.width=128;c.height=256;const ctx=c.getContext('2d');ctx.scale(1,2);
-  const g=ctx.createRadialGradient(64,64,1,64,64,63);g.addColorStop(0,'rgba(255,255,255,.92)');g.addColorStop(.28,'rgba(255,255,255,.58)');g.addColorStop(.66,'rgba(255,255,255,.17)');g.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=g;ctx.fillRect(0,0,128,128);return new CanvasTexture(c);
-}
 function createWall(){
   const wall=new Group(),bayLights=new Map();
   const inspection=addSpot(wall,{color:'#fff8ef',intensity:0,position:[0,0,.50],look:[0,0,-1.28],spread:.69});
