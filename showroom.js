@@ -32,7 +32,7 @@ const shoulders={
 };
 
 // Adjacent panels share their seam vertices and the same deformation at each seam.
-function makeFabric(id, texture, accent) {
+function makeFabric(id, texture) {
   const [originalHeight, cuff, , , cut] = profiles[id], height=originalHeight*GARMENT_SCALE, width = height * ratio[id];
   const group = new T.Group();
   const columns = cut === 'sleeves' ? 3 : cut === 'legs' ? 2 : 1;
@@ -40,33 +40,6 @@ function makeFabric(id, texture, accent) {
     map:texture, transparent:true, alphaTest:.085, roughness:.94, metalness:0,
     emissiveMap:texture, emissive:0x393735, emissiveIntensity:.45, side:T.DoubleSide
   });
-  // A short alpha-contour highlight, not a light source. The original fabric
-  // lighting is untouched, and the contour follows the animated cloth mesh.
-  const contour={amount:{value:0},tint:{value:new T.Color(accent)},step:{value:new T.Vector2(.006,.004)}};
-  group.userData.contour=contour;
-  material.onBeforeCompile=shader=>{
-    shader.uniforms.uContourAmount=contour.amount;
-    shader.uniforms.uContourTint=contour.tint;
-    shader.uniforms.uContourStep=contour.step;
-    shader.fragmentShader='uniform float uContourAmount;\nuniform vec3 uContourTint;\nuniform vec2 uContourStep;\n'+shader.fragmentShader;
-    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-      #ifdef USE_MAP
-      if(uContourAmount > 0.001){
-        vec2 uv0=vMapUv;
-        vec2 d=uContourStep;
-        float a=texture2D(map,uv0).a;
-        float m=min(texture2D(map,uv0+vec2(d.x,0.)).a,texture2D(map,uv0-vec2(d.x,0.)).a);
-        m=min(m,min(texture2D(map,uv0+vec2(0.,d.y)).a,texture2D(map,uv0-vec2(0.,d.y)).a));
-        m=min(m,min(texture2D(map,uv0+d*.707).a,texture2D(map,uv0-d*.707).a));
-        m=min(m,min(texture2D(map,uv0+vec2(d.x,-d.y)*.707).a,texture2D(map,uv0+vec2(-d.x,d.y)*.707).a));
-        float edge=smoothstep(.04,.65,a-m);
-        outgoingLight=mix(outgoingLight,uContourTint,edge*uContourAmount);
-      }
-      #endif
-      #include <opaque_fragment>
-    `);
-  };
-  material.customProgramCacheKey=()=> 'maison-contour-v1';
   for (let panel=0; panel<columns; panel++) {
     const geo = new T.PlaneGeometry(1,1,columns===1?32:16,42);
     const pos = geo.attributes.position, uv = geo.attributes.uv;
@@ -147,14 +120,30 @@ export function createShowroom(canvas,state,spots,onError) {
       const positions=[-.25,-.19,-.13,-.07,0,.07,.13,.19,.25];
       support.add(tube(positions.map((x,j)=>[x*width,-height*shoulders[p.id][j],0]),.020,hangerMaterial));
     }
-    const garment=new T.Group(),fabric=makeFabric(p.id,tex,p.accent);
+    const garment=new T.Group(),fabric=makeFabric(p.id,tex);
     fabric.position.set(0,-height/2,.055);garment.add(fabric);root.add(support,garment);world.add(root);
     slots.push({index,p,root,support,garment,fabric,height,width,pull:0});
   });
+  // Brief outer halo derived from the animated garment's actual alpha silhouette.
+  const maskScene=new T.Scene(),outlineScene=new T.Scene();
+  const maskTarget=new T.WebGLRenderTarget(1,1,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:true});
+  const outlineCamera=new T.OrthographicCamera(-1,1,1,-1,0,1);
+  const outlineMaterial=new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:{mask:{value:maskTarget.texture},pixel:{value:new T.Vector2(1,1)},tint:{value:new T.Color()},amount:{value:0}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,fragmentShader:`uniform sampler2D mask;uniform vec2 pixel;uniform vec3 tint;uniform float amount;varying vec2 vUv;
+    void main(){float inside=texture2D(mask,vUv).a;float edge=0.;float halo=0.;
+      for(int i=0;i<8;i++){float a=float(i)*.785398;vec2 d=vec2(cos(a),sin(a))*pixel;edge=max(edge,texture2D(mask,vUv+d*2.0).a);halo=max(halo,texture2D(mask,vUv+d*4.5).a);}
+      float alpha=max(edge-inside,0.)*.83+max(halo-edge,0.)*.20;gl_FragColor=vec4(tint,alpha*amount);
+    }`});
+  const outlineQuad=new T.Mesh(new T.PlaneGeometry(2,2),outlineMaterial);outlineQuad.frustumCulled=false;outlineScene.add(outlineQuad);
+  let maskId=null,maskParts=[];
+  function prepareMask(slot){
+    if(maskId===slot.p.id)return;
+    for(const m of maskParts){maskScene.remove(m);m.material.dispose();}
+    maskParts=slot.fabric.children.map(source=>{const m=new T.Mesh(source.geometry,new T.MeshBasicMaterial({map:source.material.map,alphaTest:.085,side:T.DoubleSide}));m.matrixAutoUpdate=false;m.frustumCulled=false;maskScene.add(m);return m;});maskId=slot.p.id;
+  }
   // CSS chooses the 4K source before WebGL loads; camera never changes the room.
   const roomMedia=matchMedia('(orientation: portrait)');
   roomMedia.addEventListener?.('change',()=>{dirty=true;});
-  let last=0,center=state.rail,zoom=0,aimY=0,lastId=null,oldRail=state.rail,oldRot=0,oldTilt=0,lastPulse=0,outlineAt=-1e6,clickAt=-1e6;
+  let last=0,center=state.rail,zoom=0,aimY=0,lastId=null,oldRail=state.rail,oldRot=0,oldTilt=0,lastPulse=0,clickAt=-1e6,pulseId=null;
   let sway=0,velocity=0,fold=0,foldV=0,W=0,H=0,previous='';
   function ease(current,target,blend){const value=lerp(current,target,blend);return Math.abs(value-target)<.0008?target:value;}
   const projected=new T.Vector3();
@@ -168,20 +157,19 @@ export function createShowroom(canvas,state,spots,onError) {
     const targetH=baseH;
     const targetY=.25;
     center=ease(center,state.rail,blend);zoom=zoom?ease(zoom,targetH,blend):baseH;aimY=ease(aimY,targetY,blend);
-    if(lastId!==picked?.id){velocity=picked?2.1:0;foldV=picked?-1:0;lastId=picked?.id;}
-    if(lastPulse!==state.pulse){lastPulse=state.pulse;clickAt=now;if(state.pulseKind==='select')outlineAt=now;velocity+=state.pulseKind==='bag'?3.8:state.pulseKind==='size'?1.9:2.5;foldV-=state.pulseKind==='bag'?1.8:1;}
-    const age=(now-clickAt)/1000,wiggle=state.reduced||age>1.3?0:Math.sin(age*15)*Math.exp(-age*4.5);
-    const edgeAge=(now-outlineAt)/1000;
-    const outlinePower=picked&&edgeAge>=0&&edgeAge<.72?Math.min(1,edgeAge/.055)*Math.pow(1-edgeAge/.72,1.2):0;
+    if(lastId!==picked?.id){lastId=picked?.id;}
+    if(lastPulse!==state.pulse){lastPulse=state.pulse;clickAt=now;pulseId=state.pulseId||focus.id;velocity=state.pulseKind==='bag'?4.2:state.pulseKind==='size'?2.9:4.7;foldV=-2.2;}
+    const age=(now-clickAt)/1000,wiggle=state.reduced||age>2.2?0:Math.sin(age*11)*Math.exp(-age*1.65);
+    const outlinePower=state.reduced||age>.85||state.pulseKind!=='select'?0:Math.min(1,age/.065)*Math.pow(Math.max(0,1-age/.85),.8);
     const impulse=picked?(state.rotation-oldRot)*8+(state.tilt-oldTilt)*4:(state.rail-oldRail)*1.5;
     oldRot=state.rotation;oldTilt=state.tilt;oldRail=state.rail;
-    velocity+=clamp(impulse,-3,3)+(-56*sway-prof[3]*velocity)*dt;sway+=velocity*dt;
-    foldV+=(-83*fold-8*foldV+17*sway)*dt;fold+=foldV*dt;
+    velocity+=clamp(impulse,-3,3)+(-43*sway-5.3*velocity)*dt;sway+=velocity*dt;
+    foldV+=(-65*fold-5.2*foldV+20*sway)*dt;fold+=foldV*dt;
     if(state.reduced||Math.abs(velocity)+Math.abs(sway)+Math.abs(fold)+Math.abs(foldV)<.002)sway=velocity=fold=foldV=0;
     for(const s of slots)s.pull=ease(s.pull,s.p===picked?1:0,blend);
     const sig=[w,h,center,zoom,aimY,sway,fold,wiggle,state.rotation,state.tilt,outlinePower,focus.id,...slots.map(s=>s.pull),...slots.map(s=>s.front||0)].join('|');
     if(!dirty&&previous===sig)return;dirty=false;previous=sig;
-    if(w!==W||h!==H){renderer.setPixelRatio(Math.min(devicePixelRatio,2.5,Math.sqrt(3200000/(w*h))));renderer.setSize(w,h,false);W=w;H=h;}
+    if(w!==W||h!==H){renderer.setPixelRatio(Math.min(devicePixelRatio,2.5,Math.sqrt(3200000/(w*h))));renderer.setSize(w,h,false);maskTarget.setSize(Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));outlineMaterial.uniforms.pixel.value.set(1/w,1/h);W=w;H=h;}
     const cx=center*spacing,vw=zoom*aspect;
     camera.left=-vw/2;camera.right=vw/2;camera.top=zoom/2;camera.bottom=-zoom/2;
     camera.position.set(cx,aimY+.38,12);camera.lookAt(cx,aimY,0);camera.updateProjectionMatrix();camera.updateMatrixWorld();
@@ -204,23 +192,32 @@ export function createShowroom(canvas,state,spots,onError) {
       s.front=ease(s.front||0,front,blend);
       const angle=Math.tanh(offset*1.65)*.98*(1-s.front);
       s.root.rotation.y=angle;
-      s.garment.rotation.y=-angle*s.front+wiggle*.11*s.pull;
+      const reacting=s.p.id===pulseId?1:0;
+      s.garment.rotation.y=-angle*s.front+wiggle*.24*reacting;
+      s.garment.rotation.z=wiggle*.085*reacting;
       s.root.position.z=-.12;
-      s.garment.position.set(0,.025*sway*s.pull+.035*Math.abs(wiggle)*s.pull,.19*s.front+.09*s.pull);
+      s.garment.position.set(wiggle*.045*reacting,.025*sway*reacting+.035*Math.abs(wiggle)*reacting,.19*s.front+.09*s.pull);
       s.support.position.z=0;
       for(const m of s.fabric.children){m.renderOrder=active?8:1; m.material.depthTest=true;}
-      const strength=active?(picked?1:.30):.025;
-      s.fabric.rotation.set(state.tilt*.16*s.pull,state.rotation*.21*s.pull,sway*.065*strength+wiggle*.025*s.pull);
-      for(const m of s.fabric.children){m.morphTargetInfluences[0]=clamp(sway*profiles[s.p.id][2]*strength,-.52,.52);m.morphTargetInfluences[1]=clamp((fold+sway*.22)*profiles[s.p.id][2]*strength,-.55,.55);}
+      const strength=reacting?1.3:active?.20:.015;
+      s.fabric.rotation.set(state.tilt*.16*s.pull,state.rotation*.21*s.pull,sway*.065*strength+wiggle*.065*reacting);
+      for(const m of s.fabric.children){m.morphTargetInfluences[0]=clamp(sway*profiles[s.p.id][2]*strength,-.85,.85);m.morphTargetInfluences[1]=clamp((fold+sway*.22)*profiles[s.p.id][2]*strength,-.85,.85);}
       const pos=projected.set(s.index*spacing,pivotY-s.height/2,s.root.position.z+s.garment.position.z).project(camera);
       const px=(pos.x*.5+.5)*w,py=(.5-pos.y*.5)*h,pw=s.width*Math.cos(angle)/vw*w,ph=s.height/zoom*h;
-      const contour=s.fabric.userData.contour;
-      contour.amount.value=s.p===picked?outlinePower:0;
-      contour.step.value.set(Math.min(.035,3/Math.max(1,pw)),Math.min(.035,3/Math.max(1,ph)));
       const btn=spots[s.index];btn.style.left=px+'px';btn.style.top=py+'px';btn.style.width=Math.max(42,pw)+'px';btn.style.height=Math.max(44,ph)+'px';btn.style.zIndex=String(active?100:20-Math.round(Math.abs(offset)));
       btn.style.visibility=px+pw/2>0&&px-pw/2<w?'visible':'hidden';
     }
+    const outlined=outlinePower>0?slots.find(s=>s.p.id===pulseId):null;
+    if(outlined&&!failed.has(outlined.p.id)){
+      world.updateMatrixWorld(true);prepareMask(outlined);
+      outlined.fabric.children.forEach((source,i)=>{const m=maskParts[i];m.matrix.copy(source.matrixWorld);m.matrixWorldNeedsUpdate=true;m.morphTargetInfluences.splice(0,m.morphTargetInfluences.length,...source.morphTargetInfluences);});
+      renderer.setRenderTarget(maskTarget);renderer.clear();renderer.render(maskScene,camera);renderer.setRenderTarget(null);
+    }
     renderer.render(world,camera);
+    if(outlined&&!failed.has(outlined.p.id)){
+      outlineMaterial.uniforms.tint.value.set(outlined.p.accent);outlineMaterial.uniforms.amount.value=outlinePower;
+      renderer.autoClear=false;renderer.render(outlineScene,outlineCamera);renderer.autoClear=true;
+    }
   }
   renderer.setAnimationLoop(frame);return {failed};
 }
