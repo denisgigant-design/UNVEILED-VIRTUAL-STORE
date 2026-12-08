@@ -1,5 +1,5 @@
 import {makeWater} from './water.js?v=white-studio-1';
-import {addLiquidRefraction, bindLiquidCamera} from './glass-volume.js?v=rich-transmission-15';
+import {addLiquidRefraction, bindLiquidCamera} from './glass-volume.js?v=liquid-controls-16';
 import {
   ACESFilmicToneMapping, AmbientLight, Box3, BoxGeometry, CanvasTexture, Color, DoubleSide, GLTFLoader,
   Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera,
@@ -13,7 +13,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const scene = new Scene();
 const camera = new PerspectiveCamera(34, 1, .07, 65);
 // Five tall slots share one continuous facade at every viewport size.
-const lighting={aim:-5,shelf:129,selection:146,key:111,distance:65,bounce:120,reflection:100,frontDistance:100,frontAim:0,front_galet:100,front_rose:100,front_iris:100,front_terre:100,front_nacre:100};
+const lighting={aim:-5,shelf:129,selection:146,key:111,distance:65,bounce:120,reflection:100,liquidSaturation:110,liquidOpacity:18,frontDistance:100,frontAim:0,front_galet:100,front_rose:100,front_iris:100,front_terre:100,front_nacre:100};
 const whiteShelfGain = .75;
 const colourBounceGain = 1.15;
 const BAY = {width:2.40, height:5.80, columns:5, step:2.96};
@@ -401,6 +401,39 @@ function mergeCapFlutes(model) {
   model.add(cap);
 }
 
+// A curved, slender dip tube inside the actual reservoir. Solid-pass
+// geometry is intentional: it must be captured in the glass transmission buffer.
+function addDipTube(bottle,cavity,key){
+  const center=cavity.getCenter(new Vector3()),size=cavity.getSize(new Vector3());
+  const top=cavity.max.y+size.y*.035,bottom=cavity.min.y+size.y*.035;
+  const radius=Math.min(size.x,size.z)*.012;
+  const geometry=new PlaneGeometry(1,1,12,48),pos=geometry.attributes.position,uv=geometry.attributes.uv;
+  const dir=key==='nacre'?-1:1;
+  for(let i=0;i<pos.count;i++){
+    const t=uv.getY(i),theta=uv.getX(i)*Math.PI*2;
+    const bend=Math.pow(t,3)*size.x*.30*dir;
+    pos.setXYZ(i,center.x+bend+Math.cos(theta)*radius,top+(bottom-top)*t,center.z-size.z*.10*t+Math.sin(theta)*radius);
+  }
+  pos.needsUpdate=true;geometry.computeVertexNormals();geometry.computeBoundingSphere();
+  const tube=new Mesh(geometry,new MeshStandardMaterial({color:'#a9a39a',metalness:.08,roughness:.27,side:DoubleSide,envMapIntensity:.35}));
+  tube.name='Internal atomizer dip tube';bottle.add(tube);
+}
+function addBronzeLabelReverse(bottle,plaque){
+  // The actual bronze plaque is opaque; its inner face gets a mirrored
+  // engraving, so the lettering is seen through the perfume on a rear view.
+  const box=new Box3().setFromObject(plaque),size=box.getSize(new Vector3()),center=box.getCenter(new Vector3());
+  const c=document.createElement('canvas');c.width=512;c.height=720;const ctx=c.getContext('2d');
+  ctx.fillStyle='#594125';ctx.fillRect(0,0,512,720);
+  ctx.strokeStyle='#b79859';ctx.lineWidth=7;ctx.strokeRect(12,12,488,696);
+  ctx.translate(512,0);ctx.scale(-1,1);ctx.textAlign='center';ctx.fillStyle='#dcc28d';
+  ctx.font='25px Georgia';ctx.fillText('UNVEILED FINEST',256,160);
+  ctx.font='70px Georgia';ctx.fillText('TERRE',256,300);ctx.fillText('FUMÉE',256,385);
+  ctx.font='25px Georgia';ctx.fillText('EXTRAIT IV',256,540);
+  const texture=new CanvasTexture(c);texture.colorSpace=SRGBColorSpace;
+  const reverse=new Mesh(new PlaneGeometry(size.x*.89,size.y*.92),new MeshBasicMaterial({map:texture,side:DoubleSide,toneMapped:false}));
+  reverse.rotation.y=Math.PI;reverse.position.set(center.x,center.y,box.min.z-size.z*.025-.001);
+  reverse.name='Terre Fumée reverse label';bottle.add(reverse);
+}
 async function loadBottle(product, loader) {
   const url = new URL(product.file, import.meta.url);
   url.searchParams.set('v', product.key === 'terre' ? 'bronze-4' : 'spirits-1');
@@ -418,6 +451,9 @@ async function loadBottle(product, loader) {
   product.lastTurn=0;
   product.lastPitch=0;
   product.fluidLight = {value: .56};
+  product.liquidSaturation={value:lighting.liquidSaturation/100};
+  product.liquidOpacity={value:lighting.liquidOpacity/100};
+  let chamber=null,bronzePlaque=null;
   bottle.traverse(mesh => {
     if (mesh.isMesh && /eau de parfum/i.test(mesh.material.name)) liquidBounds.expandByObject(mesh);
   });
@@ -492,12 +528,15 @@ async function loadBottle(product, loader) {
         cavity.max.y=shoulder[product.key]??liquidBounds.max.y;
         // Keep a small headspace in every chamber; fill is measured vertically.
         const levels={galet:.95,rose:.95,iris:.95,terre:.95,nacre:.95};
+        chamber=cavity.clone();
         addLiquidRefraction(mesh,cavity,product,levels[product.key]);
       }
     } else if (/satin bronze plaque|champagne raised type/i.test(material.name)) {
       const isPlaque = /plaque/i.test(material.name);
       material.envMapIntensity = isPlaque ? 2.1 : 2.6;
+      material.side=DoubleSide;
       if (isPlaque) {
+        bronzePlaque=mesh;
         material.bumpMap = satinMap;
         material.bumpScale = .0007;
       }
@@ -507,6 +546,7 @@ async function loadBottle(product, loader) {
       // Keep printed ink legible and equally exposed under every product spotlight.
       mesh.material = new MeshBasicMaterial({
         name: material.name, map: material.map, alphaTest: material.alphaTest, color: '#fffef9', toneMapped: false,
+        side:DoubleSide,transparent:false,depthWrite:true,
         polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
       });
     } else if (/brushed champagne/i.test(material.name) && ['terre','iris'].includes(product.key)){
@@ -533,6 +573,8 @@ async function loadBottle(product, loader) {
     }
   });
 
+  if(chamber&&product.key!=='rose')addDipTube(bottle,chamber,product.key);
+  if(bronzePlaque)addBronzeLabelReverse(bottle,bronzePlaque);
   bottle.position.set(-center.x*scale,-center.y*verticalScale,-center.z*scale);
   bottle.scale.set(scale,verticalScale,scale);
   bindLiquidCamera(bottle);
@@ -577,7 +619,10 @@ function productFrame(p,aspect,focus=1){
   const limitX=Math.max(0,halfH*aspect-radius*angle*aspect);
   const limitY=Math.max(0,halfH-radius*angle);
   const x=MathUtils.clamp(p.x,-limitX,limitX);
-  const y=MathUtils.clamp(p.y+nicheHeight*.49,-limitY,limitY);
+  // Lower the mobile camera's aim so the bottle and its gold base move UP
+  // in the frame. Base lands around 66%, leaving the bottom for live UI.
+  const desiredY=mobile?p.y+radius*angle*.32:p.y+nicheHeight*.49;
+  const y=MathUtils.clamp(desiredY,-limitY,limitY);
   return viewAround({x,y,z:p.z},radius,0,0,focus);
 }
 function flyThrough(aspect,progress){
@@ -770,6 +815,9 @@ function render(time) {
       niche.spill.target.position.y=product.y+(product.height*.48+lightingPointer.y*.12+Math.tan(MathUtils.degToRad(lighting.frontAim))*2.35*lighting.frontDistance/100)*scale;
       roomFrontLight[index]=frontLevel/Math.max(.25,Math.pow(lighting.frontDistance/100,2));
       roomSpillStrength[index]=Math.min(1.65,(.38+emphasis*.52)*secondary*(lighting.bounce/100)*(.30+.50*roomFrontLight[index]+.20*roomKey.value));
+      roomSpillColors[index].set(product.tone);const wallLuma=roomSpillColors[index].r*.2126+roomSpillColors[index].g*.7152+roomSpillColors[index].b*.0722;
+      const tintSaturation=Math.min(1.8,lighting.liquidSaturation/100);
+      roomSpillColors[index].r=Math.max(0,wallLuma+(roomSpillColors[index].r-wallLuma)*tintSaturation);roomSpillColors[index].g=Math.max(0,wallLuma+(roomSpillColors[index].g-wallLuma)*tintSaturation);roomSpillColors[index].b=Math.max(0,wallLuma+(roomSpillColors[index].b-wallLuma)*tintSaturation);
       roomSpillBias[index]=emphasis*.20*glint+lightingPointer.x*.12;
     }
 
@@ -964,6 +1012,7 @@ async function start() {
     window.Perfume3D = {spin, resetView(){scrollProgress=0;targetScrollProgress=0;}, setVisible(value){roomVisible=Boolean(value);}, setProgress(value){targetScrollProgress=MathUtils.clamp(Number(value)||0,0,1);}, setLighting(values){
       const moved=lighting.distance!==values.distance,frontMoved=lighting.frontDistance!==values.frontDistance;
       Object.assign(lighting,values);
+      for(const p of products){if(p.liquidSaturation)p.liquidSaturation.value=lighting.liquidSaturation/100;if(p.liquidOpacity)p.liquidOpacity.value=lighting.liquidOpacity/100;}
       roomKey.value=Math.min(3,lighting.key/111*Math.pow(65/Math.max(20,lighting.distance),2));
       scene.environmentIntensity=.55*lighting.reflection/100;
       if(frontMoved)for(const p of products)positionNicheLights(p,shelves?.userData.lights.get(p.key));
