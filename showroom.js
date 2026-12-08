@@ -15,7 +15,7 @@ const profiles = {
   covenant: [2.24, .98, .95, 7.4, 'sleeves']
 };
 const ratio = {veil:931/1283, exodus:1108/1291, zion:1156/1303, genesis:1083/1358, ascend:874/1400, light:1093/1284, eden:1128/1270, remnant:904/1400, pilgrim:578/1400, covenant:1048/1393};
-const spacing = 1.54;
+const spacing = 2.02;
 // Upper silhouette sampled from the alpha channel of each studio cutout.
 const shoulders={
   veil:[0.14,0.123,0.093,0.07,0.067,0.07,0.093,0.123,0.141],
@@ -84,8 +84,8 @@ export function createShowroom(canvas,state,spots,onError) {
   renderer.setClearColor(0,0);renderer.setPixelRatio(Math.min(devicePixelRatio,1.55));
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.VSMShadowMap;
   const world=new T.Scene(),camera=new T.OrthographicCamera(-4,4,2.4,-2.4,.1,40);
-  world.add(new T.HemisphereLight(0xfff8f2,0xb7afac,1.36));
-  const key=new T.DirectionalLight(0xfff2e7,1.12);key.castShadow=true;world.add(key,key.target);
+  world.add(new T.HemisphereLight(0xfff8f2,0xb7afac,1.65));
+  const key=new T.DirectionalLight(0xfff2e7,1.28);key.castShadow=true;world.add(key,key.target);
   key.shadow.mapSize.set(1024,1024);key.shadow.radius=6;key.shadow.blurSamples=8;Object.assign(key.shadow.camera,{left:-7,right:7,top:4.8,bottom:-4.8,near:.1,far:25});
   key.shadow.camera.updateProjectionMatrix();key.shadow.bias=-.00022;key.shadow.normalBias=.012;
   const wallZ=-.85,groundY=-2.13,barY=1.73,pivotY=barY-.196;
@@ -94,10 +94,10 @@ export function createShowroom(canvas,state,spots,onError) {
   wall.position.set(6,groundY+7,wallZ);wall.receiveShadow=true;world.add(wall);
   const floor=new T.Mesh(new T.PlaneGeometry(46,20),receiver);
   floor.rotation.x=-Math.PI*.5;floor.position.set(6,groundY,wallZ+10);floor.receiveShadow=true;world.add(floor);
-  const chrome=new T.MeshStandardMaterial({color:0xb7b5b5,metalness:.32,roughness:.32});
+  const chrome=new T.MeshStandardMaterial({color:0xc2a079,metalness:.62,roughness:.24});
   const hangerMaterial=new T.MeshStandardMaterial({color:0x373234,roughness:.64});
   const length=(CATALOGUE.length-1)*spacing;
-  const rail=new T.Mesh(new T.CylinderGeometry(.026,.026,length+1.5,20),chrome);
+  const rail=new T.Mesh(new T.CylinderGeometry(.038,.038,length+1.5,28),chrome);
   rail.position.set(length/2,barY,-.12);rail.rotation.z=Math.PI/2;rail.castShadow=true;world.add(rail);
   function tube(points,r,material){
     const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
@@ -123,55 +123,55 @@ export function createShowroom(canvas,state,spots,onError) {
     fabric.position.set(0,-height/2,.055);garment.add(fabric);root.add(support,garment);world.add(root);
     slots.push({index,p,root,support,garment,fabric,height,width,pull:0});
   });
-  const veil=new T.Mesh(new T.PlaneGeometry(45,28),new T.MeshBasicMaterial({color:0x151419,transparent:true,opacity:0,depthWrite:false}));
-  world.add(veil);
+  const spot=new T.SpotLight(0xffe6bf,0,13,.46,.74,1.3);world.add(spot,spot.target);
   const scenePlate=canvas.parentElement.querySelector('.architecture');
-  let last=0,center=state.rail,zoom=0,aimY=0,lastId=null,oldRail=state.rail,oldRot=0,oldTilt=0;
+  let last=0,center=state.rail,zoom=0,aimY=0,lastId=null,oldRail=state.rail,oldRot=0,oldTilt=0,lastPulse=0,lightLevel=0;
   let sway=0,velocity=0,fold=0,foldV=0,W=0,H=0,previous='';
   function ease(current,target,blend){const value=lerp(current,target,blend);return Math.abs(value-target)<.0008?target:value;}
   const projected=new T.Vector3();
   function frame(now){
     const w=canvas.clientWidth,h=canvas.clientHeight,picked=state.selected;
-    if(!w||!h||!state.inView||state.contextLost||document.hidden||picked&&state.mode==='front'){last=0;dirty=true;return;}
+    if(!w||!h||!state.inView||state.contextLost||document.hidden){last=0;dirty=true;return;}
     const dt=Math.min(.04,(now-last)/1000||.016);last=now;
     const blend=state.reduced?1:1-Math.exp(-7.3*dt);
     const aspect=w/h,baseH=Math.max(4.95,4.1/aspect);
     const focus=picked||CATALOGUE[Math.round(state.rail)],prof=profiles[focus.id];
-    const targetH=picked?Math.max(prof[0]/.72,prof[0]*ratio[focus.id]/(.78*aspect)):baseH;
-    const targetY=picked?pivotY-prof[0]/2-.025:0;
+    const targetH=baseH;
+    const targetY=0;
     center=ease(center,state.rail,blend);zoom=zoom?ease(zoom,targetH,blend):baseH;aimY=ease(aimY,targetY,blend);
-    if(lastId!==picked?.id){velocity=picked?5.8:0;foldV=picked?-2:0;lastId=picked?.id;}
+    if(lastId!==picked?.id){velocity=picked?3.5:0;foldV=picked?-1.5:0;lastId=picked?.id;}
+    if(lastPulse!==state.pulse){lastPulse=state.pulse;velocity+=state.pulseKind==='bag'?5.4:2.9;foldV-=state.pulseKind==='bag'?2.4:1.2;}
+    lightLevel=ease(lightLevel,picked?1:0,blend);
     const impulse=picked?(state.rotation-oldRot)*8+(state.tilt-oldTilt)*4:(state.rail-oldRail)*1.5;
     oldRot=state.rotation;oldTilt=state.tilt;oldRail=state.rail;
     velocity+=clamp(impulse,-3,3)+(-56*sway-prof[3]*velocity)*dt;sway+=velocity*dt;
     foldV+=(-83*fold-8*foldV+17*sway)*dt;fold+=foldV*dt;
     if(state.reduced||Math.abs(velocity)+Math.abs(sway)+Math.abs(fold)+Math.abs(foldV)<.002)sway=velocity=fold=foldV=0;
     for(const s of slots)s.pull=ease(s.pull,s.p===picked?1:0,blend);
-    const sig=[w,h,center,zoom,aimY,sway,fold,state.rotation,state.tilt,...slots.map(s=>s.pull)].join('|');
+    const sig=[w,h,center,zoom,aimY,sway,fold,state.rotation,state.tilt,lightLevel,focus.id,...slots.map(s=>s.pull)].join('|');
     if(!dirty&&previous===sig)return;dirty=false;previous=sig;
     if(w!==W||h!==H){renderer.setSize(w,h,false);W=w;H=h;}
     const cx=center*spacing,vw=zoom*aspect;
     camera.left=-vw/2;camera.right=vw/2;camera.top=zoom/2;camera.bottom=-zoom/2;
-    camera.position.set(cx,aimY+1.45,12);camera.lookAt(cx,aimY,0);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+    camera.position.set(cx,aimY+.38,12);camera.lookAt(cx,aimY,0);camera.updateProjectionMatrix();camera.updateMatrixWorld();
     key.target.position.set(cx,0,0);key.position.set(cx-2.7,3.8,7.8);
+    spot.position.set(cx,3.8,3.8);spot.target.position.set(cx,pivotY-prof[0]*.5,0);spot.color.set(focus.accent);spot.intensity=lightLevel*7.5;
     // Keep the photographic floor junction on the plane that receives the shadow.
     const seam=projected.set(cx,groundY,wallZ).project(camera).y;
-    const seamPx=(1-seam)*h*.5,photoH=Math.max(baseH/zoom*h,seamPx/.857,(h-seamPx)/.143);
-    scenePlate.style.backgroundSize='100% '+photoH+'px';
-    scenePlate.style.backgroundPosition='center '+(seamPx-photoH*.857)+'px';
-    const selectionStrength=slots.reduce((max,s)=>Math.max(max,s.pull),0);
-    veil.visible=selectionStrength>.001;veil.position.set(cx,aimY,.30+.46*selectionStrength);veil.material.opacity=.70*selectionStrength;
+    const seamPx=(1-seam)*h*.5,photoH=Math.max(h,w/1.5,seamPx/.79,(h-seamPx)/.21);
+    scenePlate.style.backgroundSize='auto '+photoH+'px';
+    scenePlate.style.backgroundPosition='center '+(seamPx-photoH*.79)+'px';
     for(const s of slots){
-      // Composite the scrim after the rack and before the garment being lifted.
-      veil.renderOrder=2;
-      for(const m of s.fabric.children)m.renderOrder=s.pull>.04?3:1;
-      const offset=s.index-center;
-      const angle=Math.tanh(offset*1.65)*.63;
+      const offset=s.index-center, active=s.p===focus;
+      const front=active?1:0;
+      s.front=ease(s.front||0,front,blend);
+      const angle=Math.tanh(offset*1.65)*.79*(1-s.front);
       s.root.rotation.y=angle;
-      s.garment.rotation.y=-angle*s.pull;
-      s.garment.position.set(0,.14*s.pull+.028*sway*s.pull,1.18*s.pull);
-      const strength=picked&&s.p!==picked?.04:picked?1:.35;
-      s.fabric.rotation.set(state.tilt*.20*s.pull,state.rotation*.29*s.pull,sway*.063*strength);
+      s.garment.rotation.y=-angle*s.front;
+      s.garment.position.set(0,.025*sway*s.pull,.28*s.front+.13*s.pull);
+      for(const m of s.fabric.children){m.renderOrder=active?8:1; m.material.depthTest=!active;}
+      const strength=active?(picked?1:.30):.025;
+      s.fabric.rotation.set(state.tilt*.16*s.pull,state.rotation*.21*s.pull,sway*.065*strength);
       for(const m of s.fabric.children){m.morphTargetInfluences[0]=sway*profiles[s.p.id][2]*strength;m.morphTargetInfluences[1]=(fold+sway*.22)*profiles[s.p.id][2]*strength;}
       const pos=projected.set(s.index*spacing,pivotY-s.height/2,-.12).project(camera);
       const px=(pos.x*.5+.5)*w,py=(.5-pos.y*.5)*h,pw=s.width*Math.cos(angle)/vw*w,ph=s.height/zoom*h;
