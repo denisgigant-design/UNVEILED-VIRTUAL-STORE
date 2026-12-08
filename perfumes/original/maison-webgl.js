@@ -132,7 +132,7 @@ const manualTurn = {x: 0, y: 0};
 const projected = new Vector3();
 const worldPoint = new Vector3();
 const hoverGap = .003;
-let scrollProgress=0,roomVisible=true;
+let scrollProgress=0,targetScrollProgress=0,roomVisible=true;
 
 let renderer, studioReflection, water, shelves;
 let width = 0, height = 0, previousTime = 0;
@@ -333,13 +333,15 @@ async function loadBottle(product, loader) {
     const material = mesh.material;
     // Rose Lune's entire cap assembly, including its crown and trim, is ruby red.
     const capBounds=new Box3().setFromObject(mesh);
-    const capZone=capBounds.min.y>=bounds.min.y+(bounds.max.y-bounds.min.y)*.77;
+    const capZone=capBounds.min.y>=bounds.min.y+(bounds.max.y-bounds.min.y)*.73;
     if(product.key==='rose' && !/label|print|eau de parfum|atomizer tube/i.test(material.name) &&
-      (/cap|stopper|crown|finial/i.test(mesh.name+' '+material.name)||capZone)){
+      (/cap|stopper|crown|finial|collar|lacquer|pearl|flute|closure/i.test(mesh.name+' '+material.name)||capZone)){
       const ruby=material.clone();mesh.material=ruby;
-      ruby.color.set('#aa092b');ruby.metalness=.38;ruby.roughness=.21;
-      ruby.transmission=0;ruby.opacity=1;ruby.transparent=false;
-      ruby.attenuationColor=new Color('#b30b2d');ruby.clearcoat=.8;ruby.clearcoatRoughness=.08;
+      ruby.color.set('#c50930');ruby.metalness=.10;ruby.roughness=.19;
+      ruby.map=null;ruby.metalnessMap=null;ruby.roughnessMap=null;ruby.alphaMap=null;ruby.vertexColors=false;
+      if(ruby.emissive){ruby.emissive.set('#720015');ruby.emissiveIntensity=.08;}
+      ruby.transmission=0;ruby.transmissionMap=null;ruby.opacity=1;ruby.transparent=false;ruby.alphaTest=0;ruby.depthWrite=true;
+      ruby.attenuationColor=new Color('#c50930');ruby.clearcoat=.95;ruby.clearcoatRoughness=.05;
       ruby.envMapIntensity=1.8;ruby.needsUpdate=true;
     } else if (/eau de parfum/i.test(material.name)) {
       // The authored mesh defines the fill level and footprint. Its optical volume is evaluated in the glass pass.
@@ -354,7 +356,7 @@ async function loadBottle(product, loader) {
       material.roughness = .028;
       material.envMapIntensity = 1.55;
     } else if (/crystal/i.test(material.name)) {
-      material.color.set('#ffffff').lerp(new Color(product.glass),.08);
+      material.color.set('#ffffff').lerp(new Color(product.glass),.035);
       material.attenuationColor = new Color('#ffffff');
       material.attenuationDistance = product.distance*1.7;
       material.transmission = .986;
@@ -450,7 +452,7 @@ function productFrame(p,aspect,focus=1){
   const nicheHeight=2*halfH*((mobile?mobileShelf:desktopShelf)[i]-(mobile?.486:desktopTop[i]));
   const nicheWidth=2*halfH*aspect*(mobile?mobileSlotsWidth:desktopSlotsWidth)[i];
   // Frame the entire photographed recess, including the gold plinth and arch.
-  const radius=Math.max(nicheHeight/(2*angle*.70),nicheWidth/(2*angle*aspect*(mobile?.80:.55)),p.height*scale/(2*angle*.42),.8);
+  const radius=Math.max(nicheHeight/(2*angle*.70),nicheWidth/(2*angle*aspect*(mobile?.80:.55)),p.height*scale/(2*angle*.42),.8)*.90;
   // Keep the frame within the original photo, including the two edge niches.
   const limitX=Math.max(0,halfH*aspect-radius*angle*aspect);
   const limitY=Math.max(0,halfH-radius*angle);
@@ -549,6 +551,9 @@ function render(time) {
     stage.removeAttribute('data-arrived');
     lastProduct = current;
   }
+  // A short time-based filter smooths uneven touch/scroll events without a long camera lag.
+  scrollProgress=reducedMotion.matches?targetScrollProgress:MathUtils.damp(scrollProgress,targetScrollProgress,22,dt);
+  if(Math.abs(scrollProgress-targetScrollProgress)<.0008)scrollProgress=targetScrollProgress;
   const next = frame();
   shot ??= {...next};
   if(transition){
@@ -560,7 +565,11 @@ function render(time) {
     for(const key of Object.keys(shot))shot[key]=(reducedMotion.matches||current==='gallery')?next[key]:MathUtils.damp(shot[key],next[key],9,dt);
   }
   if(current!=='gallery'&&!transition)stage.setAttribute('data-arrived','');
-  stage.toggleAttribute('data-sweeping',current==='gallery'&&scrollProgress>.015&&scrollProgress<.985&&!reducedMotion.matches);
+  const sweeping=current==='gallery'&&scrollProgress>.002&&scrollProgress<.998&&!reducedMotion.matches;
+  stage.toggleAttribute('data-sweeping',sweeping);
+  // Wall copy must stay hidden during the return flight, not merely while selected.
+  const atGallery=current==='gallery'&&!transition&&!sweeping&&Math.abs(scrollProgress-targetScrollProgress)<.002;
+  stage.toggleAttribute('data-wall-hidden',!atGallery);
   camera.position.set(shot.x, shot.y, shot.z);
   camera.lookAt(shot.aimX, shot.aimY, shot.aimZ);
   // The image represents the gallery camera's original framing at z=.52.
@@ -612,7 +621,7 @@ function render(time) {
     product.fluidMotion.z=seconds;
     product.lastTurn=turn;product.lastPitch=pitch;
     const glint = Math.sin(turn * 2 + pitch + lightingPointer.x * .38+seconds*.85);
-    product.fluidLight.value = .72 + emphasis * (1.16 + .32 * glint);
+    product.fluidLight.value = .88 + emphasis * (1.28 + .34 * glint);
     product.shadow.position.x = orbitX + lightingPointer.x * -.06;
     product.shadow.position.z = orbitZ + .06;
     const contactScale = 1.03 + orbitY * .45;
@@ -826,7 +835,7 @@ async function start() {
     stage.addEventListener('pointerup', releaseLighting);
     stage.addEventListener('pointerleave', centerLighting);
     stage.addEventListener('pointercancel', centerLighting);
-    window.Perfume3D = {spin, resetView(){scrollProgress=0;}, setVisible(value){roomVisible=Boolean(value);}, setProgress(value){scrollProgress=MathUtils.clamp(Number(value)||0,0,1);}, setLighting(values){
+    window.Perfume3D = {spin, resetView(){scrollProgress=0;targetScrollProgress=0;}, setVisible(value){roomVisible=Boolean(value);}, setProgress(value){targetScrollProgress=MathUtils.clamp(Number(value)||0,0,1);}, setLighting(values){
       const moved=lighting.distance!==values.distance;
       Object.assign(lighting,values);
       key.intensity=1500*lighting.key/100;
