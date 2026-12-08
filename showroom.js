@@ -130,7 +130,7 @@ export function createShowroom(canvas,state,spots,onError) {
   const scenePlate=canvas.parentElement.querySelector('.architecture');
   const roomMedia=matchMedia('(max-width: 700px) and (orientation: portrait)');
   let roomLoad=0;
-  function loadRoom(){const token=++roomLoad;const image=new Image();const path='editorial/maison-room-'+(roomMedia.matches?'mobile':'desktop')+'.webp';image.onload=()=>{if(token!==roomLoad)return;scenePlate.style.backgroundImage='url("'+path+'")';scenePlate.classList.add('full-room');dirty=true;};image.onerror=()=>{if(token!==roomLoad)return;scenePlate.style.removeProperty('background-image');scenePlate.classList.remove('full-room');dirty=true;};image.src=path;}
+  function loadRoom(){const token=++roomLoad;const image=new Image();const path='editorial/maison-room-'+(roomMedia.matches?'mobile':'desktop')+'.webp?v=maison7';image.onload=()=>{if(token!==roomLoad)return;scenePlate.style.backgroundImage='url("'+path+'")';canvas.closest('.experience').style.setProperty('--room-image','url("'+path+'")');scenePlate.classList.add('full-room');dirty=true;};image.onerror=()=>{if(token!==roomLoad)return;scenePlate.style.removeProperty('background-image');canvas.closest('.experience').style.removeProperty('--room-image');scenePlate.classList.remove('full-room');dirty=true;};image.src=path;}
   roomMedia.addEventListener?.('change',loadRoom);loadRoom();
   let last=0,center=state.rail,zoom=0,aimY=0,lastId=null,oldRail=state.rail,oldRot=0,oldTilt=0,lastPulse=0,lightLevel=0,clickAt=-1e6;
   let sway=0,velocity=0,fold=0,foldV=0,W=0,H=0,previous='';
@@ -144,7 +144,7 @@ export function createShowroom(canvas,state,spots,onError) {
     const aspect=w/h,baseH=Math.max(4.65,2.85/aspect);
     const focus=picked||CATALOGUE[Math.round(state.rail)],prof=profiles[focus.id];
     const targetH=baseH;
-    const targetY=-.12;
+    const targetY=.25;
     center=ease(center,state.rail,blend);zoom=zoom?ease(zoom,targetH,blend):baseH;aimY=ease(aimY,targetY,blend);
     if(lastId!==picked?.id){velocity=picked?2.1:0;foldV=picked?-1:0;lastId=picked?.id;}
     if(lastPulse!==state.pulse){lastPulse=state.pulse;clickAt=now;velocity+=state.pulseKind==='bag'?3.8:state.pulseKind==='size'?1.9:2.5;foldV-=state.pulseKind==='bag'?1.8:1;}
@@ -181,9 +181,9 @@ export function createShowroom(canvas,state,spots,onError) {
       const angle=Math.tanh(offset*1.65)*.98*(1-s.front);
       s.root.rotation.y=angle;
       s.garment.rotation.y=-angle*s.front+wiggle*.11*s.pull;
-      s.root.position.z=lerp(-.34,.10,s.front);
-      s.garment.position.set(0,.025*sway*s.pull+.035*Math.abs(wiggle)*s.pull,.33*s.front+.15*s.pull);
-      s.support.position.z=-.09;
+      s.root.position.z=-.12;
+      s.garment.position.set(0,.025*sway*s.pull+.035*Math.abs(wiggle)*s.pull,.19*s.front+.09*s.pull);
+      s.support.position.z=0;
       for(const m of s.fabric.children){m.renderOrder=active?8:1; m.material.depthTest=true;}
       const strength=active?(picked?1:.30):.025;
       s.fabric.rotation.set(state.tilt*.16*s.pull,state.rotation*.21*s.pull,sway*.065*strength+wiggle*.025*s.pull);
