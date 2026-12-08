@@ -1,5 +1,5 @@
 import {makeWater} from './water.js?v=white-studio-1';
-import {addLiquidRefraction, bindLiquidCamera} from './glass-volume.js?v=finest-reference-12';
+import {addLiquidRefraction, bindLiquidCamera} from './glass-volume.js?v=optical-depth-13';
 import {
   ACESFilmicToneMapping, AmbientLight, Box3, BoxGeometry, CanvasTexture, Color, DoubleSide, GLTFLoader,
   Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera,
@@ -19,15 +19,15 @@ const colourBounceGain = 1.15;
 const BAY = {width:2.40, height:5.80, columns:5, step:2.96};
 const entries = [
   {key:'galet', file:'galet-crystal.glb', height:2.58,
-    tone:'#21db75', glass:'#d8f8e1', absorption:'#56ba78', liquid:'#079c41', distance:1.18, thickness:.012, rest:-.10, shape:[1.1,.95,2.0]},
+    tone:'#588d72', glass:'#d8f8e1', absorption:'#56ba78', liquid:'#43805e', distance:1.18, thickness:.012, rest:-.10, shape:[1.1,.95,2.0]},
   {key:'rose', file:'rose-lune-ruby.glb', height:2.57,
-    tone:'#ff408c', glass:'#ffe0ed', absorption:'#d45b8a', liquid:'#c91862', distance:1.16, thickness:.016, rest:.08, shape:[1.02,.89,2.65]},
+    tone:'#a45870', glass:'#ffe0ed', absorption:'#d45b8a', liquid:'#95465d', distance:1.16, thickness:.016, rest:.08, shape:[1.02,.89,2.65]},
   {key:'iris', file:'iris.glb', height:2.95,
-    tone:'#ac76ff', glass:'#efe4ff', absorption:'#9962ce', liquid:'#813eca', distance:1.2, thickness:.035, rest:.05, shape:[.89,.86,2.1]},
-  {key:'terre', file:'grenat.glb', height:4.02,
-    tone:'#d1a05e', glass:'#ffe7b9', absorption:'#985c2b', liquid:'#a36521', distance:1.2, thickness:.035, rest:.05, shape:[.89,.86,2.1]},
+    tone:'#7866a5', glass:'#efe4ff', absorption:'#9962ce', liquid:'#695199', distance:1.2, thickness:.035, rest:.05, shape:[.89,.86,2.1]},
+  {key:'terre', file:'grenat.glb', height:3.64, fitHeight:4.02,
+    tone:'#ab906e', glass:'#ffe7b9', absorption:'#985c2b', liquid:'#967350', distance:1.2, thickness:.035, rest:.05, shape:[.89,.86,2.1]},
   {key:'nacre', file:'nacre.glb', height:2.67,
-    tone:'#72dfd3', glass:'#e1faf6', absorption:'#56b8ad', liquid:'#21b6a5', distance:1.2, thickness:.035, rest:.05, shape:[.89,.86,2.1]}
+    tone:'#559e98', glass:'#e1faf6', absorption:'#56b8ad', liquid:'#40847f', distance:1.2, thickness:.035, rest:.05, shape:[.89,.86,2.1]}
 ];
 const products = entries.map(d=>({...d,z:.52}));
 const isMobileRoom=()=>window.MaisonRoomView==='mobile';
@@ -154,9 +154,9 @@ function placeProducts(){
     const slotWidth=(mobile?mobileSlotsWidth:desktopSlotsWidth)[i];
     const top=mobile?.486:desktopTop[i];
     const usableHeight=(shelvesY[i]-top)*(mobile?.88:.86);
-    return Math.min(usableHeight*halfH*2/p.height,slotWidth*.88*halfW*2/p.footprint.width);
+    return Math.min(usableHeight*halfH*2/(p.fitHeight||p.height),slotWidth*.88*halfW*2/p.footprint.width);
   })):1;
-  if(ready){const desktopReference=Math.min(...products.map((p,i)=>Math.min((desktopShelf[i]-desktopTop[i])*.86*halfH*2/p.height,desktopSlotsWidth[i]*.88*halfH*(16/9)*2/p.footprint.width)));mobileLightScale=commonScale/Math.max(.001,desktopReference);}
+  if(ready){const desktopReference=Math.min(...products.map((p,i)=>Math.min((desktopShelf[i]-desktopTop[i])*.86*halfH*2/(p.fitHeight||p.height),desktopSlotsWidth[i]*.88*halfH*(16/9)*2/p.footprint.width)));mobileLightScale=commonScale/Math.max(.001,desktopReference);}
   products.forEach((p,i)=>{
     p.x=(slots[i]*2-1)*halfW;
     p.y=(1-shelvesY[i]*2)*halfH;
@@ -371,7 +371,8 @@ async function loadBottle(product, loader) {
   bottle.add(model);
   const bounds = new Box3().setFromObject(bottle);
   const liquidBounds = new Box3();
-  const scale = product.height / (bounds.max.y - bounds.min.y);
+  const scale = (product.fitHeight||product.height) / (bounds.max.y - bounds.min.y);
+  const verticalScale = product.height / (bounds.max.y - bounds.min.y);
   const center = bounds.getCenter(new Vector3());
   product.footprint = {width: (bounds.max.x - bounds.min.x) * scale, depth: (bounds.max.z - bounds.min.z) * scale};
   product.fluidMotion = new Vector3();
@@ -405,22 +406,25 @@ async function loadBottle(product, loader) {
       material.roughness = .028;
       material.envMapIntensity = 1.55;
     } else if (/crystal/i.test(material.name)) {
-      material.color.set(product.glass).lerp(new Color('#ffffff'),.54);
-      material.attenuationColor = new Color(product.absorption);
-      material.attenuationDistance = product.distance*1.7;
-      material.transmission = .986;
+      material.color.set(product.glass).lerp(new Color('#ffffff'),.90);
+      material.attenuationColor = new Color('#f7f7f7');
+      material.attenuationDistance = product.distance*2.4;
+      material.transmission = .995;
       material.thickness = product.thickness*1.45;
       material.ior = 1.512;
-      material.roughness = .018;
-      material.clearcoat = .35;
+      material.roughness = .032;
+      material.clearcoat = .28;
       material.clearcoatRoughness = .025;
       material.envMapIntensity = 1.65;
       material.side = DoubleSide;
       if (!liquidBounds.isEmpty()){
         const cavity=liquidBounds.clone();
-        cavity.max.y=new Box3().setFromObject(mesh).max.y;
-        // Heights enclosing 95% of each flacon, integrated from 160 horizontal body sections.
-        const levels={galet:.88661,rose:.94172,iris:.90881,terre:.92150,nacre:.84475};
+        // Calibrate the usable liquid chamber using the actual GLB reservoir
+        // and shoulder bounds. The cap and neck are not part of its capacity.
+        const shoulder={galet:.064,rose:-9.05479,iris:1.815,terre:2.565,nacre:1.515};
+        cavity.max.y=shoulder[product.key]??liquidBounds.max.y;
+        // Keep a small headspace in every chamber; fill is measured vertically.
+        const levels={galet:.95,rose:.95,iris:.95,terre:.95,nacre:.95};
         addLiquidRefraction(mesh,cavity,product,levels[product.key]);
       }
     } else if (/satin bronze plaque|champagne raised type/i.test(material.name)) {
@@ -462,8 +466,8 @@ async function loadBottle(product, loader) {
     }
   });
 
-  bottle.position.copy(center).multiplyScalar(-scale);
-  bottle.scale.setScalar(scale);
+  bottle.position.set(-center.x*scale,-center.y*verticalScale,-center.z*scale);
+  bottle.scale.set(scale,verticalScale,scale);
   bindLiquidCamera(bottle);
 
   const group = new Group();
@@ -671,7 +675,7 @@ function render(time) {
     product.fluidMotion.z=seconds;
     product.lastTurn=turn;product.lastPitch=pitch;
     const glint = Math.sin(turn * 2 + pitch + lightingPointer.x * .38+seconds*.85);
-    product.fluidLight.value = .48 + emphasis * (1.02 + .28 * glint);
+    product.fluidLight.value = .36 + emphasis * (.62 + .18 * glint);
     product.shadow.position.x = orbitX + lightingPointer.x * -.06;
     product.shadow.position.z = orbitZ + .06;
     const contactScale = 1.03 + orbitY * .45;
@@ -695,7 +699,7 @@ function render(time) {
       niche.spill.position.x=product.x+(-.62+Math.sin(turn)*.38+lightingPointer.x*.25)*scale;
       niche.spill.target.position.x=product.x+(Math.sin(turn)*.12+lightingPointer.x*.10)*scale;
       niche.spill.target.position.y=product.y+(product.height*.42+lightingPointer.y*.12)*scale;
-      roomSpillStrength[index]=(.42+emphasis*.58)*secondary*(lighting.shelf/129);
+      roomSpillStrength[index]=(.32+emphasis*.45)*secondary*(lighting.shelf/129);
       roomSpillBias[index]=emphasis*.20*glint+lightingPointer.x*.12;
     }
 
