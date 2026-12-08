@@ -171,3 +171,18 @@ dialog{inset:0 0 0 auto;position:fixed;margin:0;height:100%;max-height:100dvh;wi
   #showroom{background-size:cover;background-position:left center}
 }
 @media(max-height:500px) and (orientation:landscape){.showroom-heading{top:calc(var(--mast-h) + 4px)}}
+
+/* MAISON 10 — full-bleed room and no rectangular touch highlight */
+#railJourney{--room-image:url('editorial/maison-room-desktop.webp?v=maison10')}
+#showroom{background-image:var(--room-image);background-size:100% 100%;background-position:center;background-repeat:no-repeat}
+.stage,.experience,.has-selection .experience{background:transparent;border:0}
+.stage,.stage *,#showroom button,.mast button,.mast a{-webkit-tap-highlight-color:transparent}
+.hotspot,.hotspot:active,.hotspot:focus,.hotspot[aria-pressed=true]{background:transparent!important;box-shadow:none!important;border:0!important;outline:none!important;appearance:none;-webkit-appearance:none}
+.hotspot:focus-visible .label{display:block;opacity:1;border:1px solid var(--piece-accent);background:#20140ee6}
+.showroom-heading{position:absolute;inset:auto var(--pad) clamp(14px,2.4vw,36px) auto;z-index:4;display:block;text-align:right;max-width:48%;pointer-events:none;background:none;border:0;box-shadow:none;text-shadow:0 2px 14px #20150eaa}
+.showroom-heading small{font-size:clamp(8px,.72vw,12px);letter-spacing:.18em;color:#f0d7b6}
+.showroom-heading h1{font-size:clamp(34px,4.7vw,74px);line-height:1;margin:4px 0 0;color:#f8eadd;white-space:nowrap;letter-spacing:-.06em}
+.showroom-heading .edition{display:none}
+@media(orientation:portrait){#railJourney{--room-image:url('editorial/maison-room-mobile.webp?v=maison10')}#showroom{background-size:cover;background-position:left center}}
+@media(max-width:700px){.showroom-heading{inset:auto 16px 14px auto;max-width:50%}.showroom-heading h1{font-size:clamp(25px,7vw,43px)}.showroom-heading small{font-size:7px;letter-spacing:.15em}.rail-foot{margin-inline:0;padding-inline:12px}}
+@media(max-height:500px) and (orientation:landscape){.showroom-heading{inset:auto 16px 9px auto}.showroom-heading h1{font-size:30px}}
