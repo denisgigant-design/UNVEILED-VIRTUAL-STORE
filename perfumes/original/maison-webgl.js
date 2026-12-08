@@ -118,7 +118,8 @@ function bindRoomLighting(material){
         float shelfY=(photo.y-slot.z)/max(.001,slot.z-roomSpillTops[i]);
         float shelfMask=(1.0-smoothstep(.43,.50,abs(x)))*smoothstep(-.075,-.018,shelfY)*(1.0-smoothstep(.035,.105,shelfY));
         float shelfCore=exp(-sx*sx*16.0)*exp(-shelfY*shelfY*190.0);
-        float shelfRim=exp(-pow(abs(sx)*4.0,2.0))*exp(-pow((shelfY-.025)*19.0,2.0));
+        float rimY=(shelfY-.025)*19.0;
+        float shelfRim=exp(-sx*sx*16.0)*exp(-rimY*rimY);
         float floorY=(photo.y-roomFloor)/max(.001,1.0-roomFloor);
         float floorMask=smoothstep(0.0,.07,floorY)*(1.0-smoothstep(.52,.98,floorY));
         float floorX=(photo.x-slot.x-shift*slot.y*.45)/max(.001,slot.y*(.48+max(floorY,0.0)*.62));
