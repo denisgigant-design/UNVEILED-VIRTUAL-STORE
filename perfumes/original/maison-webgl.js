@@ -1,5 +1,5 @@
 import {makeWater} from './water.js?v=white-studio-1';
-import {addLiquidRefraction, bindLiquidCamera} from './glass-volume.js?v=optical-depth-13';
+import {addLiquidRefraction, bindLiquidCamera} from './glass-volume.js?v=reference-transmission-14';
 import {
   ACESFilmicToneMapping, AmbientLight, Box3, BoxGeometry, CanvasTexture, Color, DoubleSide, GLTFLoader,
   Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera,
@@ -19,15 +19,15 @@ const colourBounceGain = 1.15;
 const BAY = {width:2.40, height:5.80, columns:5, step:2.96};
 const entries = [
   {key:'galet', file:'galet-crystal.glb', height:2.58,
-    tone:'#588d72', glass:'#d8f8e1', absorption:'#56ba78', liquid:'#43805e', distance:1.18, thickness:.012, rest:-.10, shape:[1.1,.95,2.0]},
+    tone:'#438862', glass:'#d8f8e1', absorption:'#56ba78', liquid:'#14753e', distance:1.18, thickness:.012, rest:-.10, shape:[1.1,.95,2.0]},
   {key:'rose', file:'rose-lune-ruby.glb', height:2.57,
-    tone:'#a45870', glass:'#ffe0ed', absorption:'#d45b8a', liquid:'#95465d', distance:1.16, thickness:.016, rest:.08, shape:[1.02,.89,2.65]},
+    tone:'#a34d69', glass:'#ffe0ed', absorption:'#d45b8a', liquid:'#9e224e', distance:1.16, thickness:.016, rest:.08, shape:[1.02,.89,2.65]},
   {key:'iris', file:'iris.glb', height:2.95,
-    tone:'#7866a5', glass:'#efe4ff', absorption:'#9962ce', liquid:'#695199', distance:1.2, thickness:.035, rest:.05, shape:[.89,.86,2.1]},
+    tone:'#7867a9', glass:'#efe4ff', absorption:'#9962ce', liquid:'#5940aa', distance:1.2, thickness:.035, rest:.05, shape:[.89,.86,2.1]},
   {key:'terre', file:'grenat.glb', height:3.64, fitHeight:4.02,
-    tone:'#ab906e', glass:'#ffe7b9', absorption:'#985c2b', liquid:'#967350', distance:1.2, thickness:.035, rest:.05, shape:[.89,.86,2.1]},
+    tone:'#aa906f', glass:'#ffe7b9', absorption:'#985c2b', liquid:'#aa825e', distance:1.2, thickness:.035, rest:.05, shape:[.89,.86,2.1]},
   {key:'nacre', file:'nacre.glb', height:2.67,
-    tone:'#559e98', glass:'#e1faf6', absorption:'#56b8ad', liquid:'#40847f', distance:1.2, thickness:.035, rest:.05, shape:[.89,.86,2.1]}
+    tone:'#4a9691', glass:'#e1faf6', absorption:'#56b8ad', liquid:'#178e86', distance:1.2, thickness:.035, rest:.05, shape:[.89,.86,2.1]}
 ];
 const products = entries.map(d=>({...d,z:.52}));
 const isMobileRoom=()=>window.MaisonRoomView==='mobile';
@@ -385,14 +385,42 @@ async function loadBottle(product, loader) {
   bottle.traverse(mesh => {
     if (!mesh.isMesh) return;
     const material = mesh.material;
-    // The GLB now has its own separately indexed, opaque ruby cap primitives.
+    // Rose Lune: transparent burgundy crown over the original dark metal
+    // atomizer and champagne rings. Do not tint the entire cap assembly red.
     if(product.key==='rose' && /Ruby red cap/i.test(material.name)){
-      material.color.set('#d10a2c');material.metalness=.04;material.roughness=.24;
-      material.transmission=0;material.opacity=1;material.transparent=false;material.depthWrite=true;
-      material.clearcoat=.26;material.clearcoatRoughness=.14;material.envMapIntensity=.85;
-      if(material.specularColor)material.specularColor.set('#ff5361');
-      if(material.emissive){material.emissive.set('#940014');material.emissiveIntensity=.12;}
-      material.needsUpdate=true;
+      const name=material.name;
+      function metal(color,roughness,metalness){
+        const m=material.clone();m.color.set(color);m.roughness=roughness;m.metalness=metalness;
+        m.transmission=0;m.opacity=1;m.transparent=false;m.depthWrite=true;
+        m.clearcoat=.32;m.clearcoatRoughness=.08;m.envMapIntensity=1.65;
+        if(m.specularColor)m.specularColor.set('#ffffff');if(m.emissive)m.emissive.set('#000000');
+        m.needsUpdate=true;return m;
+      }
+      if(/ 1$/.test(name))mesh.material=metal('#241c23',.20,.46);
+      else if(/ 2$/.test(name))mesh.material=metal('#a58b60',.23,.83);
+      else if(/ 3$/.test(name))mesh.material=metal('#262328',.23,.54);
+      else {
+        const glass=material.clone();
+        glass.color.set('#a04b64');glass.metalness=0;glass.roughness=.035;
+        glass.transmission=.97;glass.opacity=1;glass.transparent=false;glass.depthWrite=true;
+        glass.thickness=.025;glass.ior=1.49;glass.attenuationColor=new Color('#9d4260');glass.attenuationDistance=.55;
+        glass.clearcoat=.32;glass.clearcoatRoughness=.04;glass.envMapIntensity=1.65;
+        if(glass.specularColor)glass.specularColor.set('#ffffff');if(glass.emissive)glass.emissive.set('#000000');glass.needsUpdate=true;
+        // The split cap primitive contains two disconnected pieces: glass crown
+        // and a lower neck ring. Separate their indexed triangles by the measured
+        // gap in the original GLB, leaving all vertex positions unchanged.
+        const g=mesh.geometry.clone(),position=g.attributes.position,index=g.index;
+        if(index){
+          const upper=[],lower=[];
+          for(let i=0;i<index.count;i+=3){const t=[index.getX(i),index.getX(i+1),index.getX(i+2)];
+            (t.every(v=>position.getY(v)>-9.03)?upper:lower).push(...t);
+          }
+          if(upper.length&&lower.length){
+            g.setIndex([...upper,...lower]);g.clearGroups();g.addGroup(0,upper.length,0);g.addGroup(upper.length,lower.length,1);
+            mesh.geometry=g;mesh.material=[glass,metal('#29242a',.20,.68)];
+          }else mesh.material=glass;
+        }else mesh.material=glass;
+      }
     } else if (/eau de parfum/i.test(material.name)) {
       // The authored mesh defines the fill level and footprint. Its optical volume is evaluated in the glass pass.
       mesh.visible = false;
@@ -408,12 +436,12 @@ async function loadBottle(product, loader) {
     } else if (/crystal/i.test(material.name)) {
       material.color.set(product.glass).lerp(new Color('#ffffff'),.90);
       material.attenuationColor = new Color('#f7f7f7');
-      material.attenuationDistance = product.distance*2.4;
+      material.attenuationDistance = product.distance*3.0;
       material.transmission = .995;
       material.thickness = product.thickness*1.45;
       material.ior = 1.512;
-      material.roughness = .032;
-      material.clearcoat = .28;
+      material.roughness = .018;
+      material.clearcoat = .35;
       material.clearcoatRoughness = .025;
       material.envMapIntensity = 1.65;
       material.side = DoubleSide;
@@ -675,7 +703,7 @@ function render(time) {
     product.fluidMotion.z=seconds;
     product.lastTurn=turn;product.lastPitch=pitch;
     const glint = Math.sin(turn * 2 + pitch + lightingPointer.x * .38+seconds*.85);
-    product.fluidLight.value = .36 + emphasis * (.62 + .18 * glint);
+    product.fluidLight.value = .48 + emphasis * (.78 + .20 * glint);
     product.shadow.position.x = orbitX + lightingPointer.x * -.06;
     product.shadow.position.z = orbitZ + .06;
     const contactScale = 1.03 + orbitY * .45;
