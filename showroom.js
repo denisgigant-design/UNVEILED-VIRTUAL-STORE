@@ -182,7 +182,9 @@ export function createShowroom(canvas,state,spots,onError) {
     // The full-resolution architecture is independent from the garment camera.
     // Move only the invisible shadow receiver to the fixed photographic floor seam.
     const roomH=canvas.closest('#showroom').clientHeight;
-    const photoH=roomMedia.matches?Math.max(roomH,w/(9/16)):roomH;
+    const forced=document.documentElement.dataset.view;
+    const portrait=forced==='mobile'||(forced!=='desktop'&&roomMedia.matches);
+    const photoH=portrait?Math.max(roomH,w/(9/16)):roomH;
     const seamFraction=Math.min(.99,((roomH-photoH)*.5+photoH*.75)/h);
     const desiredY=1-2*seamFraction;
     const rayPoint=new T.Vector3(0,desiredY,0).unproject(camera);
