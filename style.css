@@ -127,3 +127,31 @@ dialog{inset:0 0 0 auto;position:fixed;margin:0;height:100%;max-height:100dvh;wi
 @media(max-width:700px){.control-deck:after{background-size:100% auto}.sizes button{min-height:42px}.selected-nav button{width:44px;height:44px}.rail-hint>button:not(.rail-current){width:44px}.rail-foot>button{min-height:30px}}
 @media(max-width:350px){.rail-instruction{display:none}.rail-foot{justify-content:center}.product-title h2{font-size:25px}.control-deck,.has-selection .control-deck{padding-inline:12px}}
 .still .has-selection .detail,.still #bag[open]{animation:none!important}
+
+/* MAISON 08 — correct source framing and glass masthead */
+@property --piece-accent{syntax:'<color>';inherits:true;initial-value:#d6b58c}
+@property --piece-tone{syntax:'<color>';inherits:true;initial-value:#343235}
+:root{--mast-h:76px;scroll-padding-top:var(--mast-h)}
+.mast{position:fixed;inset:0 0 auto;z-index:20;height:var(--mast-h);padding:0 var(--pad);background:linear-gradient(110deg,color-mix(in srgb,var(--piece-tone) 52%,#100c0b80),#100c0b65);border-bottom:1px solid color-mix(in srgb,var(--piece-accent) 42%,transparent);backdrop-filter:blur(19px) saturate(1.3);-webkit-backdrop-filter:blur(19px) saturate(1.3);box-shadow:0 5px 25px #120a0718;transition:--piece-tone .48s ease,--piece-accent .48s ease}
+.mast .brand{gap:12px;flex-shrink:0}.mast .brand img:first-child{width:48px;height:48px;object-fit:contain}.mast .brand img:last-child{width:clamp(150px,13vw,205px);height:auto;max-height:44px;object-fit:contain}
+.mast nav a,.mast-tools button,.mast-tools b{color:#faf0e5;transition:color .35s}.mast nav a:hover,.mast-tools button:hover,.mast-tools b{color:var(--piece-accent)}
+#railJourney{height:calc(100svh + var(--journey-distance));--room-image:url('editorial/maison-room-desktop.webp?v=maison8')}
+#showroom{top:0;height:100svh;transition:--piece-accent .4s ease,--piece-tone .4s ease}
+.showroom-heading{top:calc(var(--mast-h) + clamp(8px,1.3vw,20px))}
+.experience,.has-selection .experience{--room-image:inherit}
+.architecture,.architecture.full-room{background:none;filter:none;background-color:#443021;isolation:isolate;overflow:hidden}
+.architecture:before,.architecture:after{content:'';position:absolute;inset:0;pointer-events:none;background-image:var(--room-image);background-repeat:no-repeat;background-position:center}
+.architecture:before{background-size:cover;filter:blur(22px) brightness(.7);transform:scale(1.06)}
+.architecture:after{background-size:contain}
+.room-mark{top:calc(var(--mast-h) + 9%);opacity:.86}
+.room-light{filter:blur(11px)}.has-selection .room-light{opacity:.79}
+.control-deck:after{background-image:var(--room-image);background-position:center bottom;background-size:100% auto}
+.has-selection .control-deck:after{opacity:.48}
+.has-selection .control-deck{background:linear-gradient(100deg,color-mix(in srgb,var(--piece-tone) 46%,#17141170),#20171370 70%,#171411a0)}
+.rail-settings{display:flex;align-items:center;gap:14px;flex-shrink:0}.rail-settings button{color:#c7b9a9;font-size:10px;min-height:32px;white-space:nowrap}.rail-settings button span{color:var(--piece-accent)}
+#bag{background:linear-gradient(125deg,color-mix(in srgb,var(--piece-tone) 42%,#1b1512a8),#211715b5);backdrop-filter:blur(22px) saturate(1.25);-webkit-backdrop-filter:blur(22px) saturate(1.25);transition:--piece-accent .4s ease,--piece-tone .4s ease}
+#bag::backdrop{background:#160d092b;backdrop-filter:blur(2px)}
+@media(orientation:portrait){#railJourney{--room-image:url('editorial/maison-room-mobile.webp?v=maison8')}}
+@media(max-width:700px){:root{--mast-h:62px}.mast{padding-inline:13px;gap:8px}.mast .brand{gap:6px}.mast .brand img:first-child{width:34px;height:34px}.mast .brand img:last-child{width:124px;max-height:34px}.mast nav{display:none}.mast-tools{gap:15px}.mast-tools button{min-height:44px;font-size:12px}.showroom-heading{top:calc(var(--mast-h) + 9px)}.room-mark{top:calc(var(--mast-h) + 8%);left:58%}.rail-settings{gap:8px}.rail-settings button{font-size:9px}.rail-instruction{display:none}.rail-foot{padding-inline:10px;gap:5px}#railStops{gap:1px}#railStops button{width:12px}#bag{inset:auto 0 0;width:100%;height:auto;max-height:83dvh;max-width:none;border:1px solid color-mix(in srgb,var(--piece-accent) 40%,transparent);border-radius:24px 24px 0 0;padding:24px 20px max(20px,env(safe-area-inset-bottom));overflow-y:auto}}
+@media(max-height:500px) and (orientation:landscape){:root{--mast-h:56px}.mast .brand img:first-child{width:36px;height:36px}.mast .brand img:last-child{width:145px}.showroom-heading{top:calc(var(--mast-h) + 5px)}.room-mark{display:none}.rail-settings button{min-height:24px}}
+@media(prefers-reduced-motion:reduce){.mast,#showroom,#bag{transition:none}}
