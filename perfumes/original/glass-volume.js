@@ -9,6 +9,8 @@ uniform vec3 fluidColor;
 uniform vec3 fluidMotion;
 uniform float fluidLight;
 uniform float fillHeight;
+uniform float liquidSaturation;
+uniform float liquidOpacity;
 
 void refractThroughLiquid(inout vec3 diffuseLight) {
   vec3 ray = normalize(glassPoint - bottleEye);
@@ -52,9 +54,17 @@ void refractThroughLiquid(inout vec3 diffuseLight) {
   // stay true under the new warm architecture.
   vec3 compensated = mix(incoming,vec3(luminance),0.94);
   // A rich dye attenuates complementary wavelengths, not the image detail.
-  vec3 filterColor = mix(vec3(0.075),vec3(1.0),pow(dye,vec3(1.16)));
-  vec3 transmitted = compensated*filterColor*1.07;
-  diffuseLight = mix(incoming,transmitted,wet*0.97)
+  float saturation=clamp(liquidSaturation,0.0,2.0);
+  float opacity=clamp(liquidOpacity,0.0,0.70);
+  vec3 saturatedDye=pow(max(dye,vec3(0.005)),vec3(max(0.02,saturation*1.16)));
+  vec3 filterColor=mix(vec3(0.075),vec3(1.0),saturatedDye);
+  vec3 transmitted=compensated*filterColor*1.07;
+  // Adjustable body density, but retain an image-bearing transmitted component
+  // even at the strongest setting (labels and the dip tube remain visible).
+  float haze=opacity*(1.0-exp(-pathDepth*0.85));
+  vec3 bodyColor=filterColor*0.11;
+  vec3 liquid=mix(transmitted,bodyColor,haze);
+  diffuseLight = mix(incoming,liquid,wet*0.97)
     + fluidColor*wet*min(fluidLight,1.4)*0.008
     + mix(vec3(0.92),fluidColor,0.22)*meniscus*min(fluidLight,1.4)*0.012;
 }
@@ -69,11 +79,13 @@ export function addLiquidRefraction(mesh, bounds, product, fillHeight) {
     fluidColor: {value: new Color(product.liquid)},
     fluidMotion: {value: product.fluidMotion},
     fluidLight: product.fluidLight,
+    liquidSaturation:product.liquidSaturation,
+    liquidOpacity:product.liquidOpacity,
     bottleSpace: {value: mesh.matrixWorld.clone()}
   };
   mesh.userData.hasLiquidRefraction = true;
   mesh.material.userData.liquidView = uniforms.bottleEye.value;
-  mesh.material.customProgramCacheKey = () => 'atelier-rich-transmission-v15';
+  mesh.material.customProgramCacheKey = () => 'atelier-liquid-controls-v16';
   mesh.material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
