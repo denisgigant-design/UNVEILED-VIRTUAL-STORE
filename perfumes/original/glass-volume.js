@@ -35,19 +35,27 @@ void refractThroughLiquid(inout vec3 diffuseLight) {
   if (abs(vertical) < 0.0001 && crossPlane < 0.0) wetEnd = wetStart;
   float distanceThroughLiquid = max(0.0, wetEnd - wetStart) / height;
 
-  // Beer-Lambert transmission: retain the background detail, with a deeper
-  // color along longer optical paths. Normalize by chamber depth, not height,
-  // so narrow and tall bottles do not acquire an artificially pale tint.
+  // Match the reference optical appearance while compensating for the
+  // warm gold photograph. Preserve transmitted scene detail and avoid a
+  // flat colored overlay or a dark, repeatedly multiplied absorption layer.
   float chamberDepth = max(0.0001, fluidMax.z-fluidMin.z);
   float pathDepth = distanceThroughLiquid*height/chamberDepth;
-  vec3 transmittance = mix(vec3(0.43),clamp(fluidColor,vec3(0.018),vec3(0.95)),0.72);
-  vec3 absorption = exp(log(transmittance) * pathDepth * 0.94);
-  float wet = 1.0 - exp(-pathDepth * 1.6);
+  float wet = 1.0-exp(-pathDepth*2.15);
   float deviation = abs(entry.y - level - dot(slope, entry.xz - center.xz));
   float meniscus = 1.0 - smoothstep(height * 0.005, height * 0.012, deviation);
-  diffuseLight = diffuseLight * absorption
-    + fluidColor * wet * fluidLight * 0.025
-    + mix(vec3(0.92), fluidColor, 0.22) * meniscus * fluidLight * 0.018;
+  vec3 incoming = max(diffuseLight,vec3(0.0));
+  float luminance = dot(incoming,vec3(0.2126,0.7152,0.0722));
+  float peak = max(0.001,max(fluidColor.r,max(fluidColor.g,fluidColor.b)));
+  vec3 dye = fluidColor/peak;
+  // Chromatic transmission stays bright in the dye's dominant channel.
+  // Removing most of the incident yellow cast allows violet and teal to
+  // stay true under the new warm architecture.
+  vec3 compensated = mix(incoming,vec3(luminance),0.83);
+  vec3 filterColor = mix(vec3(0.13),vec3(0.94),dye);
+  vec3 transmitted = compensated*filterColor;
+  diffuseLight = mix(incoming,transmitted,wet*0.94)
+    + fluidColor*wet*min(fluidLight,1.4)*0.024
+    + mix(vec3(0.92),fluidColor,0.22)*meniscus*min(fluidLight,1.4)*0.012;
 }
 `;
 
@@ -64,7 +72,7 @@ export function addLiquidRefraction(mesh, bounds, product, fillHeight) {
   };
   mesh.userData.hasLiquidRefraction = true;
   mesh.material.userData.liquidView = uniforms.bottleEye.value;
-  mesh.material.customProgramCacheKey = () => 'atelier-optical-depth-v13';
+  mesh.material.customProgramCacheKey = () => 'atelier-reference-transmission-v14';
   mesh.material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
