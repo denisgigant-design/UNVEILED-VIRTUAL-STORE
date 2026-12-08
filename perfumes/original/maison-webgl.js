@@ -132,7 +132,7 @@ const manualTurn = {x: 0, y: 0};
 const projected = new Vector3();
 const worldPoint = new Vector3();
 const hoverGap = .003;
-let scrollProgress=0;
+let scrollProgress=0,roomVisible=true;
 
 let renderer, studioReflection, water, shelves;
 let width = 0, height = 0, previousTime = 0;
@@ -505,7 +505,9 @@ function resize(){
   width=w;height=h;
   camera.aspect=w/h;camera.updateProjectionMatrix();placeProducts();sizeRoomSurface();
   shot=null;transition=null;
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2,Math.sqrt(3000000/(w*h))));
+  const budget=isMobileRoom()?850000:1700000;
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,isMobileRoom()?1.35:1.75,Math.sqrt(budget/(w*h))));
+  renderer.transmissionResolutionScale=isMobileRoom()?.55:.72;
   renderer.setSize(w,h,false);
 }
 function updateHits(){
@@ -533,9 +535,8 @@ function updateHits(){
 }
 
 function render(time) {
-  if (document.hidden) return;
+  if (document.hidden || !roomVisible) {previousTime=0;return;}
   if (stage.getBoundingClientRect().bottom <= 0) return;
-  if (previousTime && time - previousTime < 27 && stage.dataset.state === 'gallery') return;
   resize();
   const dt = previousTime ? Math.min((time - previousTime) / 1000, .20) : .016;
   previousTime = time;
@@ -556,7 +557,7 @@ function render(time) {
     for(const key of Object.keys(shot))shot[key]=MathUtils.lerp(transition.from[key],next[key],phase);
     if(t===1)transition=null;
   }else{
-    for(const key of Object.keys(shot))shot[key]=reducedMotion.matches?next[key]:MathUtils.damp(shot[key],next[key],6.5,dt);
+    for(const key of Object.keys(shot))shot[key]=(reducedMotion.matches||current==='gallery')?next[key]:MathUtils.damp(shot[key],next[key],9,dt);
   }
   if(current!=='gallery'&&!transition)stage.setAttribute('data-arrived','');
   stage.toggleAttribute('data-sweeping',current==='gallery'&&scrollProgress>.015&&scrollProgress<.985&&!reducedMotion.matches);
@@ -783,7 +784,7 @@ async function start() {
     renderer.debug.onShaderError = () => { throw new Error('The 3D material could not compile.'); };
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = .98;
-    renderer.transmissionResolutionScale = innerWidth <= 700 ? .85 : 1;
+    renderer.transmissionResolutionScale = isMobileRoom() ? .55 : .72;
     const studio = new Scene();
     studio.background=new Color(.075,.070,.083);
     reflectionPanels(studio);
@@ -825,7 +826,7 @@ async function start() {
     stage.addEventListener('pointerup', releaseLighting);
     stage.addEventListener('pointerleave', centerLighting);
     stage.addEventListener('pointercancel', centerLighting);
-    window.Perfume3D = {spin, resetView(){scrollProgress=0;}, setProgress(value){scrollProgress=MathUtils.clamp(Number(value)||0,0,1);}, setLighting(values){
+    window.Perfume3D = {spin, resetView(){scrollProgress=0;}, setVisible(value){roomVisible=Boolean(value);}, setProgress(value){scrollProgress=MathUtils.clamp(Number(value)||0,0,1);}, setLighting(values){
       const moved=lighting.distance!==values.distance;
       Object.assign(lighting,values);
       key.intensity=1500*lighting.key/100;
