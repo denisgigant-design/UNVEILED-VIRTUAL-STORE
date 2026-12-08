@@ -1,5 +1,5 @@
 import {makeWater} from './water.js?v=white-studio-1';
-import {addLiquidRefraction, bindLiquidCamera} from './glass-volume.js?v=liquid-controls-16';
+import {addLiquidRefraction, bindLiquidCamera} from './glass-volume.js?v=label-optics-17';
 import {
   ACESFilmicToneMapping, AmbientLight, Box3, BoxGeometry, CanvasTexture, Color, DoubleSide, GLTFLoader,
   Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera,
@@ -13,7 +13,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const scene = new Scene();
 const camera = new PerspectiveCamera(34, 1, .07, 65);
 // Five tall slots share one continuous facade at every viewport size.
-const lighting={aim:-5,shelf:129,selection:146,key:111,distance:65,bounce:120,reflection:100,liquidSaturation:110,liquidOpacity:18,frontDistance:100,frontAim:0,front_galet:100,front_rose:100,front_iris:100,front_terre:100,front_nacre:100};
+const lighting={aim:-5,shelf:129,selection:146,key:111,distance:65,bounce:120,reflection:100,liquidSaturation:120,liquidOpacity:18,liquidTransmission:105,liquidLight:100,bounceSaturation:130,frontDistance:100,frontAim:0,front_galet:100,front_rose:100,front_iris:100,front_terre:100,front_nacre:100};
 const whiteShelfGain = .75;
 const colourBounceGain = 1.15;
 const BAY = {width:2.40, height:5.80, columns:5, step:2.96};
@@ -406,7 +406,7 @@ function mergeCapFlutes(model) {
 function addDipTube(bottle,cavity,key){
   const center=cavity.getCenter(new Vector3()),size=cavity.getSize(new Vector3());
   const top=cavity.max.y+size.y*.035,bottom=cavity.min.y+size.y*.035;
-  const radius=Math.min(size.x,size.z)*.012;
+  const radius=Math.min(size.x,size.z)*.017;
   const geometry=new PlaneGeometry(1,1,12,48),pos=geometry.attributes.position,uv=geometry.attributes.uv;
   const dir=key==='nacre'?-1:1;
   for(let i=0;i<pos.count;i++){
@@ -415,7 +415,7 @@ function addDipTube(bottle,cavity,key){
     pos.setXYZ(i,center.x+bend+Math.cos(theta)*radius,top+(bottom-top)*t,center.z-size.z*.10*t+Math.sin(theta)*radius);
   }
   pos.needsUpdate=true;geometry.computeVertexNormals();geometry.computeBoundingSphere();
-  const tube=new Mesh(geometry,new MeshStandardMaterial({color:'#a9a39a',metalness:.08,roughness:.27,side:DoubleSide,envMapIntensity:.35}));
+  const tube=new Mesh(geometry,new MeshStandardMaterial({color:'#746e66',metalness:.10,roughness:.31,side:DoubleSide,envMapIntensity:.65}));
   tube.name='Internal atomizer dip tube';bottle.add(tube);
 }
 function addBronzeLabelReverse(bottle,plaque){
@@ -453,7 +453,8 @@ async function loadBottle(product, loader) {
   product.fluidLight = {value: .56};
   product.liquidSaturation={value:lighting.liquidSaturation/100};
   product.liquidOpacity={value:lighting.liquidOpacity/100};
-  let chamber=null,bronzePlaque=null;
+  product.liquidTransmission={value:lighting.liquidTransmission/100};
+  let chamber=null,bronzePlaque=null,authoredTube=false;
   bottle.traverse(mesh => {
     if (mesh.isMesh && /eau de parfum/i.test(mesh.material.name)) liquidBounds.expandByObject(mesh);
   });
@@ -519,7 +520,9 @@ async function loadBottle(product, loader) {
       material.clearcoat = .35;
       material.clearcoatRoughness = .025;
       material.envMapIntensity = 1.65;
-      material.side = DoubleSide;
+      // Render the front-facing optical shell once; the opaque rear label and
+      // internal dip tube are already present in the transmission buffer.
+      material.side = 0;
       if (!liquidBounds.isEmpty()){
         const cavity=liquidBounds.clone();
         // Calibrate the usable liquid chamber using the actual GLB reservoir
@@ -558,7 +561,8 @@ async function loadBottle(product, loader) {
         shader.fragmentShader='varying vec2 machiningUv;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',
           '#include <roughnessmap_fragment>\n float grain=sin(machiningUv.y*290.0+sin(machiningUv.x*38.0)*.6); roughnessFactor+=.07*grain*(1.0-smoothstep(.3,2.0,fwidth(machiningUv.y)*290.0));');
       };
-    } else if (/atomizer tube/i.test(material.name)) {
+    } else if (/atomizer tube|dip tube|spray tube/i.test(material.name+' '+mesh.name)) {
+      authoredTube=true;
       // Leave a muted highlight on the dip tube in the solid pass refracted by the shell.
       material.transmission = 0;
       material.color.set('#64605d');
@@ -573,7 +577,7 @@ async function loadBottle(product, loader) {
     }
   });
 
-  if(chamber&&product.key!=='rose')addDipTube(bottle,chamber,product.key);
+  if(chamber&&!authoredTube)addDipTube(bottle,chamber,product.key);
   if(bronzePlaque)addBronzeLabelReverse(bottle,bronzePlaque);
   bottle.position.set(-center.x*scale,-center.y*verticalScale,-center.z*scale);
   bottle.scale.set(scale,verticalScale,scale);
@@ -613,15 +617,25 @@ function productFrame(p,aspect,focus=1){
   const halfH=(20-.52)*angle;
   const nicheHeight=2*halfH*((mobile?mobileShelf:desktopShelf)[i]-(mobile?.486:desktopTop[i]));
   const nicheWidth=2*halfH*aspect*(mobile?mobileSlotsWidth:desktopSlotsWidth)[i];
-  // Frame the entire photographed recess, including the gold plinth and arch.
-  const radius=Math.max(nicheHeight/(2*angle*.70),nicheWidth/(2*angle*aspect*(mobile?.80:.55)),p.height*scale/(2*angle*.42),.8)*.99;
-  // Keep the frame within the original photo, including the two edge niches.
+  // Preserve the established close-up width on desktop. On mobile fit the
+  // rotating bottle above the *actual* bottom information panel, not its name.
+  let radius=Math.max(nicheHeight/(2*angle*.70),nicheWidth/(2*angle*aspect*(mobile?.80:.55)),p.height*scale/(2*angle*.42),.8)*.99;
+  let desiredY=p.y+nicheHeight*.49;
+  if(mobile){
+    const panel=stage.querySelector('.detail-copy');
+    const stageH=Math.max(1,mount.clientHeight);
+    const panelHeight=panel?.offsetHeight||stageH*.23;
+    const panelBottom=Math.max(8,stageH*.025);
+    const panelTop=1-(panelHeight+panelBottom)/stageH;
+    const baseScreen=MathUtils.clamp(panelTop-.045,.51,.69);
+    const topScreen=.15;
+    const frontDepth=Math.hypot(p.footprint.width,p.footprint.depth)*scale*.5;
+    radius=Math.max(radius,p.height*scale/(2*angle*Math.max(.24,baseScreen-topScreen))+frontDepth);
+    desiredY=p.y+(baseScreen*2-1)*angle*(radius-frontDepth);
+  }
   const limitX=Math.max(0,halfH*aspect-radius*angle*aspect);
   const limitY=Math.max(0,halfH-radius*angle);
   const x=MathUtils.clamp(p.x,-limitX,limitX);
-  // Lower the mobile camera's aim so the bottle and its gold base move UP
-  // in the frame. Base lands around 66%, leaving the bottom for live UI.
-  const desiredY=mobile?p.y+radius*angle*.32:p.y+nicheHeight*.49;
   const y=MathUtils.clamp(desiredY,-limitY,limitY);
   return viewAround({x,y,z:p.z},radius,0,0,focus);
 }
@@ -787,7 +801,7 @@ function render(time) {
     product.fluidMotion.z=seconds;
     product.lastTurn=turn;product.lastPitch=pitch;
     const glint = Math.sin(turn * 2 + pitch + lightingPointer.x * .38+seconds*.85);
-    product.fluidLight.value = .48 + emphasis * (.78 + .20 * glint);
+    product.fluidLight.value = (.48 + emphasis * (.78 + .20 * glint))*(lighting.liquidLight/100);
     product.shadow.position.x = orbitX + lightingPointer.x * -.06;
     product.shadow.position.z = orbitZ + .06;
     const contactScale = 1.03 + orbitY * .45;
@@ -815,8 +829,8 @@ function render(time) {
       niche.spill.target.position.y=product.y+(product.height*.48+lightingPointer.y*.12+Math.tan(MathUtils.degToRad(lighting.frontAim))*2.35*lighting.frontDistance/100)*scale;
       roomFrontLight[index]=frontLevel/Math.max(.25,Math.pow(lighting.frontDistance/100,2));
       roomSpillStrength[index]=Math.min(1.65,(.38+emphasis*.52)*secondary*(lighting.bounce/100)*(.30+.50*roomFrontLight[index]+.20*roomKey.value));
-      roomSpillColors[index].set(product.tone);const wallLuma=roomSpillColors[index].r*.2126+roomSpillColors[index].g*.7152+roomSpillColors[index].b*.0722;
-      const tintSaturation=Math.min(1.8,lighting.liquidSaturation/100);
+      roomSpillColors[index].set(product.tone).lerp(new Color(product.liquid),.28);const wallLuma=roomSpillColors[index].r*.2126+roomSpillColors[index].g*.7152+roomSpillColors[index].b*.0722;
+      const tintSaturation=Math.min(2.2,lighting.bounceSaturation/100);
       roomSpillColors[index].r=Math.max(0,wallLuma+(roomSpillColors[index].r-wallLuma)*tintSaturation);roomSpillColors[index].g=Math.max(0,wallLuma+(roomSpillColors[index].g-wallLuma)*tintSaturation);roomSpillColors[index].b=Math.max(0,wallLuma+(roomSpillColors[index].b-wallLuma)*tintSaturation);
       roomSpillBias[index]=emphasis*.20*glint+lightingPointer.x*.12;
     }
@@ -1012,7 +1026,7 @@ async function start() {
     window.Perfume3D = {spin, resetView(){scrollProgress=0;targetScrollProgress=0;}, setVisible(value){roomVisible=Boolean(value);}, setProgress(value){targetScrollProgress=MathUtils.clamp(Number(value)||0,0,1);}, setLighting(values){
       const moved=lighting.distance!==values.distance,frontMoved=lighting.frontDistance!==values.frontDistance;
       Object.assign(lighting,values);
-      for(const p of products){if(p.liquidSaturation)p.liquidSaturation.value=lighting.liquidSaturation/100;if(p.liquidOpacity)p.liquidOpacity.value=lighting.liquidOpacity/100;}
+      for(const p of products){if(p.liquidSaturation)p.liquidSaturation.value=lighting.liquidSaturation/100;if(p.liquidOpacity)p.liquidOpacity.value=lighting.liquidOpacity/100;if(p.liquidTransmission)p.liquidTransmission.value=lighting.liquidTransmission/100;}
       roomKey.value=Math.min(3,lighting.key/111*Math.pow(65/Math.max(20,lighting.distance),2));
       scene.environmentIntensity=.55*lighting.reflection/100;
       if(frontMoved)for(const p of products)positionNicheLights(p,shelves?.userData.lights.get(p.key));
