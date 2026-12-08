@@ -31,7 +31,7 @@ function ensureScene(){
 }
 const stops=CATALOGUE.map((p,i)=>{
   const button=document.createElement('button');button.setAttribute('aria-label','Centre '+p.name);
-  button.onclick=()=>{if(state.selected)openProduct(p,{focus:false,smooth:true});else navigate(i);};
+  button.onclick=()=>{if(state.selected)closeProduct(false);navigate(i);};
   $('railStops').append(button);return button;
 });
 function syncRail(){
@@ -57,7 +57,7 @@ function metrics(){
   return {start,distance};
 }
 function resizeJourney(){
-  journey.style.setProperty('--journey-distance',Math.round(Math.max(210,innerHeight*.54)*(CATALOGUE.length-1))+'px');
+  journey.style.setProperty('--journey-distance',Math.round(Math.max(280,innerHeight*.70)*(CATALOGUE.length-1))+'px');
 }
 function navigate(i,instant=false){
   i=limit(i,0,CATALOGUE.length-1);state.rail=i;syncRail();
@@ -74,7 +74,7 @@ function readScroll(){
     else if(state.selected)return;
   }
   if(state.selected&&(Math.round(value)!==CATALOGUE.indexOf(state.selected)||scrollY>start+distance+12||scrollY<start-12))closeProduct(false);
-  if(!state.selected){state.rail=value;syncRail();}
+  if(!state.selected){state.rail=Math.round(value);syncRail();}
 }
 function pulse(kind){state.pulseKind=kind;state.pulse++;$('stage').classList.remove('react');void $('stage').offsetWidth;$('stage').classList.add('react');}
 resizeJourney();window.addEventListener('resize',()=>{resizeJourney();readScroll();},{passive:true});
@@ -138,7 +138,7 @@ function motion(){
   document.documentElement.classList.toggle('still',state.reduced);
 }
 $('motion').onclick=()=>{state.reduced=!state.reduced;motion();};
-function step(d){const current=Math.round(state.rail),next=limit(current+d,0,CATALOGUE.length-1);if(next===current)return;if(state.selected)openProduct(CATALOGUE[next],{focus:false,smooth:true});else navigate(next);}
+function step(d){const current=Math.round(state.rail),next=limit(current+d,0,CATALOGUE.length-1);if(next===current)return;if(state.selected)closeProduct(false);navigate(next);}
 $('railPrev').onclick=()=>step(-1);$('railNext').onclick=()=>step(1);
 $('inspectCurrent').onclick=()=>openProduct(CATALOGUE[Math.round(state.rail)]);
 // The rail owns horizontal gestures only. Vertical gestures remain native page scroll.
@@ -156,7 +156,8 @@ window.addEventListener('pointermove',e=>{
     ignoreClickUntil=performance.now()+350;
     if(drag.axis==='y'){scrollTarget=null;if(state.selected)closeProduct(false);readScroll();}
   }
-  if(drag.axis==='x'&&!drag.selected){
+  if(drag.axis==='x'){
+    if(state.selected)closeProduct(false);
     state.rail=limit(drag.rail-dx/Math.max(100,$('stage').clientWidth*.28),0,CATALOGUE.length-1);syncRail();
   }
 });
@@ -168,14 +169,14 @@ function releaseDrag(e){
   if(d.axis==='y'){readScroll();return;}
   const dx=d.lastX-d.x,first=Math.round(d.rail);
   if(e.type==='pointercancel'){if(!d.selected)navigate(first);return;}
-  if(d.selected){if(Math.abs(dx)>28)step(dx<0?1:-1);return;}
+  
   let next=Math.round(state.rail);
   if(next===first&&Math.abs(dx)>28)next=limit(first+(dx<0?1:-1),0,CATALOGUE.length-1);
   navigate(next);
 }
 window.addEventListener('pointerup',releaseDrag);window.addEventListener('pointercancel',releaseDrag);
 $('scene').addEventListener('click',e=>{
-  if(state.selected&&performance.now()>ignoreClickUntil)closeProduct(false);
+  if(performance.now()>ignoreClickUntil&&!state.selected)openProduct(CATALOGUE[Math.round(state.rail)],{focus:false});
 });
 $('stage').addEventListener('wheel',e=>{
   if(!e.target.closest('#scene,.hotspot')||!scene)return;
