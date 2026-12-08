@@ -17,17 +17,18 @@
 #fragrance-room .perfume-frame,:root[data-view=desktop] #fragrance-room .perfume-frame,:root[data-view=mobile] #fragrance-room .perfume-frame{width:100%;height:100%;aspect-ratio:auto;max-width:none;transform:none!important;opacity:1!important;will-change:auto}
 @media(prefers-reduced-motion:reduce){#fragrance-room{height:var(--perfume-height)}}
 /* One sticky composition holds both rooms and the opening editorial. The actual room heights stay responsive; only the outer wrapper supplies scroll travel. */
-#joinedShowroom{position:relative;overflow:clip;overflow-clip-margin:0px;overflow:visible}
+#joinedShowroom{position:relative;overflow:visible}
 #joinedSticky{position:sticky;top:var(--joined-top,0px);display:flow-root}
+#joinedSticky > .mast{position:absolute;inset:0 0 auto}
 #joinedShowroom #railJourney{height:var(--room-height)}
 #joinedShowroom #showroom{position:relative;top:0}
 #joinedShowroom #fragrance-room{height:var(--perfume-height);overflow:hidden}
 #joinedShowroom #fragrance-room .perfume-sticky{position:relative;top:0}
 #joinedShowroom .hero{margin:0}
-</style></head><body id="top"><header class="mast"><a class="brand" href="#top" aria-label="Unveiled home"><img src="brand/sigil.svg" alt=""><img src="brand/wordmark.svg" alt="Unveiled"></a>
-<nav aria-label="Main navigation"><a href="#showroom">Showroom</a><a href="#fragrance-room">Perfumes</a><a href="#journal">Journal</a><a href="#visit" class="visit-nav">Visit</a></nav><div class="mast-tools"><button id="listBtn">Index</button><button id="bagBtn">Bag <b id="count">00</b></button></div></header>
+</style></head><body id="top">
 <main id="store">
-<div id="joinedShowroom"><div id="joinedSticky">
+<div id="joinedShowroom"><div id="joinedSticky"><header class="mast"><a class="brand" href="#top" aria-label="Unveiled home"><img src="brand/sigil.svg" alt=""><img src="brand/wordmark.svg" alt="Unveiled"></a>
+<nav aria-label="Main navigation"><a href="#showroom">Showroom</a><a href="#fragrance-room">Perfumes</a><a href="#journal">Journal</a><a href="#visit" class="visit-nav">Visit</a></nav><div class="mast-tools"><button id="listBtn">Index</button><button id="bagBtn">Bag <b id="count">00</b></button></div></header>
 <div id="railJourney"><section id="showroom" class="showroom" aria-labelledby="rail-title">
 <div class="experience">    <div id="stage" class="stage">
       <div class="selected-nav" id="selectedNav" hidden><button id="selectedPrev" aria-label="Previous selected garment">‹</button><button id="selectedNext" aria-label="Next selected garment">›</button></div>
@@ -74,7 +75,7 @@ const joined=document.getElementById('joinedShowroom'),sticky=document.getElemen
 function refreshJoined(){
  const h=document.getElementById('showroom').offsetHeight,ph=frame.clientHeight;if(!h||!ph)return;
  const distance=parseFloat(getComputedStyle(rail).getPropertyValue('--journey-distance'))||Math.round(Math.max(230,innerHeight*.54)*9);
- const shift=Math.max(0,Math.min(h,h+ph-innerHeight));
+ const shift=h+ph>innerHeight+2?h:0;
  const handoff=shift>1?Math.max(120,Math.round(shift*.65)):0;
  const perfumeTravel=reduce.matches?0:Math.round(Math.max(900,180*innerHeight/100));
  const start=joined.getBoundingClientRect().top+scrollY;
