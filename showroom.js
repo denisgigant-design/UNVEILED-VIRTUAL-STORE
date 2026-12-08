@@ -16,7 +16,7 @@ const profiles = {
 };
 const GARMENT_SCALE=.85;
 const ratio = {veil:931/1283, exodus:1108/1291, zion:1156/1303, genesis:1083/1358, ascend:874/1400, light:1093/1284, eden:1128/1270, remnant:904/1400, pilgrim:578/1400, covenant:1048/1393};
-const spacing = 2.62;
+const spacing = 1.18;
 // Upper silhouette sampled from the alpha channel of each studio cutout.
 const shoulders={
   veil:[0.14,0.123,0.093,0.07,0.067,0.07,0.093,0.123,0.141],
@@ -87,10 +87,10 @@ export function createShowroom(canvas,state,spots,onError) {
   const world=new T.Scene(),camera=new T.OrthographicCamera(-4,4,2.4,-2.4,.1,40);
   world.add(new T.HemisphereLight(0xfff8f2,0xb7afac,1.65));
   const key=new T.DirectionalLight(0xfff2e7,1.28);key.castShadow=true;world.add(key,key.target);
-  key.shadow.mapSize.set(1024,1024);key.shadow.radius=6;key.shadow.blurSamples=8;Object.assign(key.shadow.camera,{left:-7,right:7,top:4.8,bottom:-4.8,near:.1,far:25});
+  key.shadow.mapSize.set(1024,1024);key.shadow.radius=4;key.shadow.blurSamples=8;Object.assign(key.shadow.camera,{left:-7,right:7,top:4.8,bottom:-4.8,near:.1,far:25});
   key.shadow.camera.updateProjectionMatrix();key.shadow.bias=-.00022;key.shadow.normalBias=.012;
   const wallZ=-.85,groundY=-2.13,barY=1.35,pivotY=barY-.196;
-  const receiver=new T.ShadowMaterial({opacity:.24,depthWrite:false});
+  const receiver=new T.ShadowMaterial({opacity:.39,depthWrite:false});
   const wall=new T.Mesh(new T.PlaneGeometry(46,14),receiver);
   wall.position.set(6,groundY+7,wallZ);wall.receiveShadow=true;world.add(wall);
   const floor=new T.Mesh(new T.PlaneGeometry(46,20),receiver);
@@ -128,10 +128,14 @@ export function createShowroom(canvas,state,spots,onError) {
   const maskScene=new T.Scene(),outlineScene=new T.Scene();
   const maskTarget=new T.WebGLRenderTarget(1,1,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:true});
   const outlineCamera=new T.OrthographicCamera(-1,1,1,-1,0,1);
-  const outlineMaterial=new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:{mask:{value:maskTarget.texture},pixel:{value:new T.Vector2(1,1)},tint:{value:new T.Color()},amount:{value:0}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,fragmentShader:`uniform sampler2D mask;uniform vec2 pixel;uniform vec3 tint;uniform float amount;varying vec2 vUv;
+  const outlineMaterial=new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:{mask:{value:maskTarget.texture},pixel:{value:new T.Vector2(1,1)},tint:{value:new T.Color()},amount:{value:0},trace:{value:0},origin:{value:new T.Vector2(.5,.5)}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,fragmentShader:`uniform sampler2D mask;uniform vec2 pixel;uniform vec3 tint;uniform float amount;uniform float trace;uniform vec2 origin;varying vec2 vUv;
     void main(){float inside=texture2D(mask,vUv).a;float edge=0.;float halo=0.;
       for(int i=0;i<8;i++){float a=float(i)*.785398;vec2 d=vec2(cos(a),sin(a))*pixel;edge=max(edge,texture2D(mask,vUv+d*2.0).a);halo=max(halo,texture2D(mask,vUv+d*4.5).a);}
-      float alpha=max(edge-inside,0.)*.83+max(halo-edge,0.)*.20;gl_FragColor=vec4(tint,alpha*amount);
+      float alpha=max(edge-inside,0.)*.92+max(halo-edge,0.)*.32;
+      vec2 p=(vUv-origin)/pixel;float angle=fract(atan(p.x,p.y)/6.2831853+1.0);
+      float drawn=trace>=.999?1.:1.-smoothstep(trace-.025,trace,angle);
+      float tip=trace<.999?exp(-pow((angle-trace)/.019,2.0))*.35:0.;
+      gl_FragColor=vec4(mix(tint,vec3(1.),tip),alpha*amount*drawn);
     }`});
   const outlineQuad=new T.Mesh(new T.PlaneGeometry(2,2),outlineMaterial);outlineQuad.frustumCulled=false;outlineScene.add(outlineQuad);
   let maskId=null,maskParts=[];
@@ -141,9 +145,9 @@ export function createShowroom(canvas,state,spots,onError) {
     maskParts=slot.fabric.children.map(source=>{const m=new T.Mesh(source.geometry,new T.MeshBasicMaterial({map:source.material.map,alphaTest:.085,side:T.DoubleSide}));m.matrixAutoUpdate=false;m.frustumCulled=false;maskScene.add(m);return m;});maskId=slot.p.id;
   }
   // CSS chooses the 4K source before WebGL loads; camera never changes the room.
-  const roomMedia=matchMedia('(orientation: portrait)');
+  const roomMedia=matchMedia('(max-width: 760px) and (orientation: portrait)');
   roomMedia.addEventListener?.('change',()=>{dirty=true;});
-  let last=0,center=state.rail,zoom=0,aimY=0,lastId=null,oldRail=state.rail,oldRot=0,oldTilt=0,lastPulse=0,clickAt=-1e6,pulseId=null;
+  let last=0,center=state.rail,zoom=0,aimY=0,lastId=null,oldRail=state.rail,oldRot=0,oldTilt=0,lastPulse=0,clickAt=-1e6,pulseId=null,outlineAt=-1e6,outlineId=null;
   let sway=0,velocity=0,fold=0,foldV=0,W=0,H=0,previous='';
   function ease(current,target,blend){const value=lerp(current,target,blend);return Math.abs(value-target)<.0008?target:value;}
   const projected=new T.Vector3();
@@ -158,16 +162,17 @@ export function createShowroom(canvas,state,spots,onError) {
     const targetY=.25;
     center=ease(center,state.rail,blend);zoom=zoom?ease(zoom,targetH,blend):baseH;aimY=ease(aimY,targetY,blend);
     if(lastId!==picked?.id){lastId=picked?.id;}
-    if(lastPulse!==state.pulse){lastPulse=state.pulse;clickAt=now;pulseId=state.pulseId||focus.id;velocity=state.pulseKind==='bag'?4.2:state.pulseKind==='size'?2.9:4.7;foldV=-2.2;}
+    if(lastPulse!==state.pulse){lastPulse=state.pulse;clickAt=now;pulseId=state.pulseId||focus.id;if(state.pulseKind==='select'){outlineAt=now;outlineId=pulseId;}else if(state.pulseKind==='close'){outlineAt=-1e6;outlineId=null;}velocity=state.pulseKind==='bag'?4.2:state.pulseKind==='size'?2.9:4.7;foldV=-2.2;}
     const age=(now-clickAt)/1000,wiggle=state.reduced||age>2.2?0:Math.sin(age*11)*Math.exp(-age*1.65);
-    const outlinePower=state.reduced||age>.85||state.pulseKind!=='select'?0:Math.min(1,age/.065)*Math.pow(Math.max(0,1-age/.85),.8);
+    const edgeAge=(now-outlineAt)/1000,trace=state.reduced?1:clamp(edgeAge/.75,0,1);
+    const outlinePower=outlineId&&picked?.id===outlineId&&edgeAge<3.45?clamp((3.45-edgeAge)/.70,0,1):0;
     const impulse=picked?(state.rotation-oldRot)*8+(state.tilt-oldTilt)*4:(state.rail-oldRail)*1.5;
     oldRot=state.rotation;oldTilt=state.tilt;oldRail=state.rail;
     velocity+=clamp(impulse,-3,3)+(-43*sway-5.3*velocity)*dt;sway+=velocity*dt;
     foldV+=(-65*fold-5.2*foldV+20*sway)*dt;fold+=foldV*dt;
     if(state.reduced||Math.abs(velocity)+Math.abs(sway)+Math.abs(fold)+Math.abs(foldV)<.002)sway=velocity=fold=foldV=0;
     for(const s of slots)s.pull=ease(s.pull,s.p===picked?1:0,blend);
-    const sig=[w,h,center,zoom,aimY,sway,fold,wiggle,state.rotation,state.tilt,outlinePower,focus.id,...slots.map(s=>s.pull),...slots.map(s=>s.front||0)].join('|');
+    const sig=[w,h,center,zoom,aimY,sway,fold,wiggle,state.rotation,state.tilt,outlinePower,trace,focus.id,...slots.map(s=>s.pull),...slots.map(s=>s.front||0)].join('|');
     if(!dirty&&previous===sig)return;dirty=false;previous=sig;
     if(w!==W||h!==H){renderer.setPixelRatio(Math.min(devicePixelRatio,2.5,Math.sqrt(3200000/(w*h))));renderer.setSize(w,h,false);maskTarget.setSize(Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));outlineMaterial.uniforms.pixel.value.set(1/w,1/h);W=w;H=h;}
     const cx=center*spacing,vw=zoom*aspect;
@@ -188,17 +193,18 @@ export function createShowroom(canvas,state,spots,onError) {
     wall.position.y=receiverY+7;
     for(const s of slots){
       const offset=s.index-center, active=s.p===focus;
-      const front=active?1:0;
+      const front=s.p===picked?1:0;
       s.front=ease(s.front||0,front,blend);
-      const angle=Math.tanh(offset*1.65)*.98*(1-s.front);
+      const direction=offset<-.04?-1:offset>.04?1:1;
+      const angle=direction*(.28+Math.min(1,Math.abs(offset))*.26)*(1-s.front);
       s.root.rotation.y=angle;
       const reacting=s.p.id===pulseId?1:0;
       s.garment.rotation.y=-angle*s.front+wiggle*.24*reacting;
       s.garment.rotation.z=wiggle*.085*reacting;
       s.root.position.z=-.12;
-      s.garment.position.set(wiggle*.045*reacting,.025*sway*reacting+.035*Math.abs(wiggle)*reacting,.19*s.front+.09*s.pull);
+      s.garment.position.set(wiggle*.045*reacting,.025*sway*reacting+.035*Math.abs(wiggle)*reacting,-.08*Math.min(4,Math.abs(offset))+.68*s.front+.12*s.pull);
       s.support.position.z=0;
-      for(const m of s.fabric.children){m.renderOrder=active?8:1; m.material.depthTest=true;}
+      for(const m of s.fabric.children){m.renderOrder=s.p===picked?20:10-Math.round(Math.abs(offset));m.material.depthTest=true;}
       const strength=reacting?1.3:active?.20:.015;
       s.fabric.rotation.set(state.tilt*.16*s.pull,state.rotation*.21*s.pull,sway*.065*strength+wiggle*.065*reacting);
       for(const m of s.fabric.children){m.morphTargetInfluences[0]=clamp(sway*profiles[s.p.id][2]*strength,-.85,.85);m.morphTargetInfluences[1]=clamp((fold+sway*.22)*profiles[s.p.id][2]*strength,-.85,.85);}
@@ -207,7 +213,7 @@ export function createShowroom(canvas,state,spots,onError) {
       const btn=spots[s.index];btn.style.left=px+'px';btn.style.top=py+'px';btn.style.width=Math.max(42,pw)+'px';btn.style.height=Math.max(44,ph)+'px';btn.style.zIndex=String(active?100:20-Math.round(Math.abs(offset)));
       btn.style.visibility=px+pw/2>0&&px-pw/2<w?'visible':'hidden';
     }
-    const outlined=outlinePower>0?slots.find(s=>s.p.id===pulseId):null;
+    const outlined=outlinePower>0?slots.find(s=>s.p.id===outlineId):null;
     if(outlined&&!failed.has(outlined.p.id)){
       world.updateMatrixWorld(true);prepareMask(outlined);
       outlined.fabric.children.forEach((source,i)=>{const m=maskParts[i];m.matrix.copy(source.matrixWorld);m.matrixWorldNeedsUpdate=true;m.morphTargetInfluences.splice(0,m.morphTargetInfluences.length,...source.morphTargetInfluences);});
@@ -215,7 +221,8 @@ export function createShowroom(canvas,state,spots,onError) {
     }
     renderer.render(world,camera);
     if(outlined&&!failed.has(outlined.p.id)){
-      outlineMaterial.uniforms.tint.value.set(outlined.p.accent);outlineMaterial.uniforms.amount.value=outlinePower;
+      outlineMaterial.uniforms.tint.value.set(outlined.p.accent);outlineMaterial.uniforms.amount.value=outlinePower;outlineMaterial.uniforms.trace.value=trace;
+      projected.set(outlined.index*spacing,pivotY-outlined.height*.50,outlined.root.position.z+outlined.garment.position.z).project(camera);outlineMaterial.uniforms.origin.value.set(projected.x*.5+.5,projected.y*.5+.5);
       renderer.autoClear=false;renderer.render(outlineScene,outlineCamera);renderer.autoClear=true;
     }
   }
