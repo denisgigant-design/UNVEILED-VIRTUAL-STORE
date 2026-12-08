@@ -40,6 +40,33 @@ const desktopTop=[.306,.293,.277,.264,.245];
 const nicheTuning={galet:{white:1.02,bounce:.92},rose:{white:1.00,bounce:.88},iris:{white:1.07,bounce:.94},terre:{white:.96,bounce:.82},nacre:{white:.91,bounce:.78}};
 const roomPhoto=document.querySelector('#roomPhoto'), architecture=document.querySelector('.architecture');
 let farKey=null;
+// The two supplied photographs form the actual Three.js room surface.
+// A non-depth-writing photographic plane is registered to the bottle shelf plane,
+// so its perspective follows the very same camera and it appears in glass transmission.
+let roomSurface=null, roomTexture=null;
+function sizeRoomSurface(){
+  if(!roomSurface)return;
+  const h=2*(20-.52)*Math.tan(MathUtils.degToRad(camera.fov/2));
+  roomSurface.scale.set(h*mount.clientWidth/Math.max(1,mount.clientHeight),h,1);
+}
+function installRoomSurface(canvas){
+  if(!canvas||!renderer)return;
+  const texture=new CanvasTexture(canvas);
+  texture.colorSpace=SRGBColorSpace;
+  texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  if(!roomSurface){
+    const material=new MeshBasicMaterial({map:texture,toneMapped:false,depthTest:false,depthWrite:false});
+    roomSurface=new Mesh(new PlaneGeometry(1,1),material);
+    roomSurface.name='Original uploaded showroom photograph';
+    roomSurface.position.set(0,0,.52);
+    roomSurface.renderOrder=-1000;
+    roomSurface.frustumCulled=false;
+    scene.add(roomSurface);
+  }else{roomSurface.material.map=texture;roomSurface.material.needsUpdate=true;}
+  roomTexture?.dispose();roomTexture=texture;
+  sizeRoomSurface();
+}
+function onRoomPhoto(event){installRoomSurface(event.detail);}
 function positionNicheLights(p,l){
   if(!l)return;
   const scale=p.group?.scale.x||1;
@@ -428,7 +455,7 @@ function resize(){
   const w=mount.clientWidth,h=mount.clientHeight;
   if(!w||!h||(width===w&&height===h))return;
   width=w;height=h;
-  camera.aspect=w/h;camera.updateProjectionMatrix();placeProducts();
+  camera.aspect=w/h;camera.updateProjectionMatrix();placeProducts();sizeRoomSurface();
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,2,Math.sqrt(3000000/(w*h))));
   renderer.setSize(w,h,false);
 }
@@ -486,7 +513,7 @@ function render(time) {
   const roomDepth=Math.max(.1,shot.z-.52), roomScale=(20-.52)/roomDepth;
   const px=-shot.x*height/(2*angle*roomDepth),py=shot.y*height/(2*angle*roomDepth);
   const roomTransform='translate3d('+px+'px,'+py+'px,0) scale('+roomScale+')';
-  roomPhoto.style.transform=roomTransform;architecture.style.transform=roomTransform;
+  if(!roomSurface){roomPhoto.style.transform=roomTransform;architecture.style.transform=roomTransform;}
   const seconds = time / 1000;
   const reach = reducedMotion.matches ? 0 : 1;
   lightingPointer.x = MathUtils.damp(lightingPointer.x, lightingPointer.targetX * reach, 3.8, dt);
@@ -564,6 +591,7 @@ function render(time) {
   if (water) water.material.uniforms.clock.value = reducedMotion.matches ? 0 : seconds;
   updateHits();
   renderer.render(scene, camera);
+  if(roomSurface)document.documentElement.classList.add('room-texture-live');
   if (!presented) {
     presented = true;
     document.documentElement.classList.add('glb-live');
@@ -640,7 +668,9 @@ function controls(element) {
 
 function fallback(error) {
   console.warn('3D showroom switched to image previews.', error);
-  document.documentElement.classList.remove('glb-live');
+  document.documentElement.classList.remove('glb-live','room-texture-live');
+  window.removeEventListener('maison-room-photo',onRoomPhoto);
+  roomTexture?.dispose();roomSurface?.geometry.dispose();roomSurface?.material.dispose();
   roomPhoto.style.transform='';architecture.style.transform='';
   stage.removeEventListener('pointermove', trackLighting);
   stage.removeEventListener('pointerdown', trackLighting);
@@ -717,6 +747,8 @@ async function start() {
     renderer.shadowMap.needsUpdate=true;
     placeProducts();
     shelves=createWall();
+    window.addEventListener('maison-room-photo',onRoomPhoto);
+    installRoomSurface(window.MaisonRoomCanvas);
     const loader = new GLTFLoader();
     await Promise.all(products.map(product => loadBottle(product, loader)));
     placeProducts();
