@@ -17,7 +17,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const scene = new Scene();
 const camera = new PerspectiveCamera(34, 1, .07, 65);
 // Five tall slots share one continuous facade at every viewport size.
-const lighting={aim:-5,shelf:129,selection:146,key:111,distance:65,bounce:120,reflection:100,liquidSaturation:120,liquidOpacity:18,liquidTransmission:105,liquidLight:100,bounceSaturation:130,frontDistance:100,frontAim:0,front_galet:100,front_rose:100,front_iris:100,front_terre:100,front_nacre:100};
+const lighting={aim:-5,shelf:129,selection:146,key:111,distance:65,bounce:120,reflection:100,liquidSaturation:120,liquidOpacity:18,liquidTransmission:105,liquidLight:100,bounceSaturation:130,floorBounce:100,frontDistance:100,frontAim:0,front_galet:100,front_rose:100,front_iris:100,front_terre:100,front_nacre:100};
 const whiteShelfGain = .75;
 const colourBounceGain = 1.15;
 const BAY = {width:2.40, height:5.80, columns:5, step:2.96};
@@ -61,14 +61,17 @@ const roomSpillStrength=products.map(()=>.32);
 const roomSpillBias=products.map(()=>0);
 const roomFrontLight=products.map(()=>1);
 const roomKey={value:1};
+const roomFloor={value:.81};
+const roomGroundStrength=products.map(()=>0);
+const roomGroundShift=products.map(()=>0);
 let roomMeshSize='';
 function bindRoomLighting(material){
-  material.customProgramCacheKey=()=> 'maison-recess-light-v15';
+  material.customProgramCacheKey=()=> 'maison-colored-caustics-v18';
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{
       roomSpillSlots:{value:roomSpillSlots},roomSpillColors:{value:roomSpillColors},
       roomSpillTops:{value:roomSpillTops},roomSpillStrength:{value:roomSpillStrength},
-      roomSpillBias:{value:roomSpillBias},roomFrontLight:{value:roomFrontLight},roomKey
+      roomSpillBias:{value:roomSpillBias},roomFrontLight:{value:roomFrontLight},roomKey,roomFloor,roomGroundStrength:{value:roomGroundStrength},roomGroundShift:{value:roomGroundShift}
     });
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
       uniform vec3 roomSpillSlots[5];
@@ -78,6 +81,9 @@ function bindRoomLighting(material){
       uniform float roomSpillBias[5];
       uniform float roomFrontLight[5];
       uniform float roomKey;
+      uniform float roomFloor;
+      uniform float roomGroundStrength[5];
+      uniform float roomGroundShift[5];
     `).replace('#include <map_fragment>',`#include <map_fragment>
       #ifdef USE_MAP
       vec2 photo=vec2(vMapUv.x,1.0-vMapUv.y);
@@ -104,6 +110,21 @@ function bindRoomLighting(material){
         float leftGrazing=mask*edge*(x<0.0?0.34:0.10);
         diffuseColor.rgb *= 1.0 + frontBeam*(roomFrontLight[i]-1.0)*.33 + leftGrazing*(roomKey-1.0);
         diffuseColor.rgb += roomSpillColors[i]*energy*(.30+.70*sqrt(max(detailLuma,0.0)));
+        // A tight transmitted caustic on the gold shelf, plus a softer
+        // projected reflection on the polished showroom floor. Both remain
+        // inside the original photo shader so marble/brass detail survives.
+        float shift=roomGroundShift[i];
+        float sx=x-shift;
+        float shelfY=(photo.y-slot.z)/max(.001,slot.z-roomSpillTops[i]);
+        float shelfMask=(1.0-smoothstep(.43,.50,abs(x)))*smoothstep(-.075,-.018,shelfY)*(1.0-smoothstep(.035,.105,shelfY));
+        float shelfCore=exp(-sx*sx*16.0)*exp(-shelfY*shelfY*190.0);
+        float shelfRim=exp(-pow(abs(sx)*4.0,2.0))*exp(-pow((shelfY-.025)*19.0,2.0));
+        float floorY=(photo.y-roomFloor)/max(.001,1.0-roomFloor);
+        float floorMask=smoothstep(0.0,.07,floorY)*(1.0-smoothstep(.52,.98,floorY));
+        float floorX=(photo.x-slot.x-shift*slot.y*.45)/max(.001,slot.y*(.48+max(floorY,0.0)*.62));
+        float floorCore=exp(-floorX*floorX*3.6)*exp(-max(0.0,floorY)*2.1)*floorMask;
+        float goldResponse=.22+.78*sqrt(max(detailLuma,0.0));
+        diffuseColor.rgb += roomSpillColors[i]*roomGroundStrength[i]*goldResponse*(shelfMask*(shelfCore*.8+shelfRim*.20)+floorCore*.19);
 
       }
       #endif
@@ -115,6 +136,7 @@ function sizeRoomSurface(){
   const h=2*(20-.52)*Math.tan(MathUtils.degToRad(camera.fov/2));
   const aspect=mount.clientWidth/Math.max(1,mount.clientHeight),w=h*aspect;
   const mobile=isMobileRoom(),key=mobile+':'+aspect.toFixed(5);
+  roomFloor.value=mobile?.79:.81;
   roomSurface.scale.set(w,h,1);
   if(roomMeshSize===key)return;
   roomMeshSize=key;
@@ -837,12 +859,15 @@ function render(time) {
       const tintSaturation=Math.min(2.2,lighting.bounceSaturation/100);
       roomSpillColors[index].r=Math.max(0,wallLuma+(roomSpillColors[index].r-wallLuma)*tintSaturation);roomSpillColors[index].g=Math.max(0,wallLuma+(roomSpillColors[index].g-wallLuma)*tintSaturation);roomSpillColors[index].b=Math.max(0,wallLuma+(roomSpillColors[index].b-wallLuma)*tintSaturation);
       roomSpillBias[index]=emphasis*.20*glint+lightingPointer.x*.12;
+      roomGroundStrength[index]=Math.min(1.8,roomSpillStrength[index]*lighting.floorBounce/100*(.92+.08*Math.cos(turn*2)));
+      roomGroundShift[index]=Math.sin(turn)*.085+lightingPointer.x*.065;
     }
 
     product.refraction.rotation.z = turn * .91;
     product.refraction.position.x = Math.sin(turn) * .15 + lightingPointer.x * .085;
     product.refraction.position.z = .26 + Math.cos(turn * 2) * .08;
-    product.refraction.material.opacity = (.23 + emphasis * .15) * colourBounceGain * (lighting.bounce/100) * secondary * (.88 + .12 * Math.cos(turn * 2));
+    product.refraction.material.color.copy(roomSpillColors[index]);
+    product.refraction.material.opacity = Math.min(.9,(.23 + emphasis * .15) * colourBounceGain * (lighting.bounce/100) * (lighting.floorBounce/100) * secondary * (.88 + .12 * Math.cos(turn * 2)));
     if (water) {
       const {pools, poolColors} = water.material.uniforms;
       pools.value[index].set(product.x + lightingPointer.x * .12,
