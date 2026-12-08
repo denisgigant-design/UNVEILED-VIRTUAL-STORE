@@ -127,14 +127,29 @@ autoMode.addEventListener('change',refreshRoomMode);room();
 // vertical gestures back to it rather than trapping the page on an iframe.
 let parentProgress=0;
 if(window.parent!==window){
+  let parentVisible=true;
+  window.MaisonReceiveProgress=data=>{
+    if(data?.type!=='maison-perfume-progress')return;
+    parentProgress=Math.max(0,Math.min(1,Number(data.progress)||0));
+    parentVisible=data.visible!==false;
+    if(selected&&data.release)close();
+    window.Perfume3D?.setVisible(parentVisible);
+    window.Perfume3D?.setProgress(parentProgress);
+  };
   window.addEventListener('message',e=>{
-    if(e.origin!==location.origin||e.source!==parent||e.data?.type!=='maison-perfume-progress')return;
-    parentProgress=Math.max(0,Math.min(1,Number(e.data.progress)||0));
-    if(selected&&e.data.release)close();
+    if(e.origin!==location.origin||e.source!==parent)return;
+    window.MaisonReceiveProgress(e.data);
+  });
+  window.addEventListener('perfume-ready',()=>{
+    window.Perfume3D?.setVisible(parentVisible);
     window.Perfume3D?.setProgress(parentProgress);
   });
-  window.addEventListener('perfume-ready',()=>window.Perfume3D?.setProgress(parentProgress));
-  const sendScroll=delta=>parent.postMessage({type:'maison-perfume-scroll',delta},location.origin);
+  // Same-origin parent scroll avoids message-queue delays on every touch move.
+  const sendScroll=delta=>{
+    if(!Number.isFinite(delta))return;
+    try{parent.scrollBy({top:delta,behavior:'instant'})}
+    catch{parent.postMessage({type:'maison-perfume-scroll',delta},location.origin)}
+  };
   const ignore=e=>e.target.closest?.('#desk,#bag,.product-drag,.drawer');
   window.addEventListener('wheel',e=>{
     if(ignore(e)||Math.abs(e.deltaY)<Math.abs(e.deltaX))return;
@@ -154,4 +169,4 @@ if(window.parent!==window){
   },{passive:false});
   for(const name of ['touchend','touchcancel'])window.addEventListener(name,()=>touch=null,{passive:true});
 }
-</script><script type="module" src="original/maison-webgl.js?v=full-bleed-8"></script></body></html>
+</script><script type="module" src="original/maison-webgl.js?v=desktop-pan-9"></script></body></html>
