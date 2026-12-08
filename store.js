@@ -1,4 +1,4 @@
-import {createShowroom} from './showroom.js?v=maison8';
+import {createShowroom} from './showroom.js?v=maison9';
 
 const $=id=>document.getElementById(id);
 const show=(id,visible)=>{$(id).hidden=!visible;};
@@ -40,7 +40,7 @@ const stops=CATALOGUE.map((p,i)=>{
 function syncRail(){
   const index=Math.round(state.rail),p=CATALOGUE[index];
   if(index!==lastBrowse){if(lastBrowse!==-1&&!state.selected&&state.inView)playTone('browse',p);lastBrowse=index;}
-  $('stage').style.setProperty('--garment-glow',(state.selected||p).accent);palette(state.selected||p);
+  palette(state.selected||p);
   $('railProgress').style.setProperty('--progress',((state.rail)/(CATALOGUE.length-1)*100)+'%');$('railProgress').setAttribute('aria-valuenow',String(index+1));
   $('railNumber').textContent=String(index+1).padStart(2,'0')+' / '+String(CATALOGUE.length);
   $('railName').textContent=title(p);
