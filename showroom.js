@@ -127,11 +127,9 @@ export function createShowroom(canvas,state,spots,onError) {
   const spot=new T.SpotLight(0xffe6bf,0,13,.46,.74,1.3);world.add(spot,spot.target);
   const rim=new T.PointLight(0xffffff,0,4,1.5);world.add(rim);
   const glowColor=new T.Color();
-  const scenePlate=canvas.parentElement.querySelector('.architecture');
-  const roomMedia=matchMedia('(max-width: 700px) and (orientation: portrait)');
-  let roomLoad=0;
-  function loadRoom(){const token=++roomLoad;const image=new Image();const path='editorial/maison-room-'+(roomMedia.matches?'mobile':'desktop')+'.webp?v=maison7';image.onload=()=>{if(token!==roomLoad)return;scenePlate.style.backgroundImage='url("'+path+'")';canvas.closest('.experience').style.setProperty('--room-image','url("'+path+'")');scenePlate.classList.add('full-room');dirty=true;};image.onerror=()=>{if(token!==roomLoad)return;scenePlate.style.removeProperty('background-image');canvas.closest('.experience').style.removeProperty('--room-image');scenePlate.classList.remove('full-room');dirty=true;};image.src=path;}
-  roomMedia.addEventListener?.('change',loadRoom);loadRoom();
+  // CSS chooses the 4K source before WebGL loads; camera never changes the room.
+  const roomMedia=matchMedia('(orientation: portrait)');
+  roomMedia.addEventListener?.('change',()=>{dirty=true;});
   let last=0,center=state.rail,zoom=0,aimY=0,lastId=null,oldRail=state.rail,oldRot=0,oldTilt=0,lastPulse=0,lightLevel=0,clickAt=-1e6;
   let sway=0,velocity=0,fold=0,foldV=0,W=0,H=0,previous='';
   function ease(current,target,blend){const value=lerp(current,target,blend);return Math.abs(value-target)<.0008?target:value;}
@@ -166,7 +164,9 @@ export function createShowroom(canvas,state,spots,onError) {
     spot.position.set(cx,3.8,3.8);spot.target.position.set(cx,pivotY-prof[0]*GARMENT_SCALE*.5,0);glowColor.set(focus.accent);spot.color.lerp(glowColor,blend);spot.intensity=lightLevel*8.5;rim.color.lerp(glowColor,blend);rim.position.set(cx,pivotY-prof[0]*GARMENT_SCALE*.45,-.58);rim.intensity=lightLevel*2.7;
     // The full-resolution architecture is independent from the garment camera.
     // Move only the invisible shadow receiver to the fixed photographic floor seam.
-    const seamFraction=scenePlate.classList.contains('full-room')?.75:.79;
+    const sourceAspect=roomMedia.matches?9/16:16/9;
+    const photoH=Math.min(h,w/sourceAspect);
+    const seamFraction=((h-photoH)*.5+photoH*.75)/h;
     const desiredY=1-2*seamFraction;
     const rayPoint=new T.Vector3(0,desiredY,0).unproject(camera);
     const rayDir=new T.Vector3();camera.getWorldDirection(rayDir);
