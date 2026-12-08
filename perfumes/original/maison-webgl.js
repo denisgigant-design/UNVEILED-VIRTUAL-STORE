@@ -1,5 +1,5 @@
 import {makeWater} from './water.js?v=white-studio-1';
-import {addLiquidRefraction, bindLiquidCamera} from './glass-volume.js?v=reference-transmission-14';
+import {addLiquidRefraction, bindLiquidCamera} from './glass-volume.js?v=rich-transmission-15';
 import {
   ACESFilmicToneMapping, AmbientLight, Box3, BoxGeometry, CanvasTexture, Color, DoubleSide, GLTFLoader,
   Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera,
@@ -13,7 +13,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const scene = new Scene();
 const camera = new PerspectiveCamera(34, 1, .07, 65);
 // Five tall slots share one continuous facade at every viewport size.
-const lighting={aim:-5,shelf:129,selection:146,key:111,distance:65};
+const lighting={aim:-5,shelf:129,selection:146,key:111,distance:65,bounce:120,reflection:100,frontDistance:100,frontAim:0,front_galet:100,front_rose:100,front_iris:100,front_terre:100,front_nacre:100};
 const whiteShelfGain = .75;
 const colourBounceGain = 1.15;
 const BAY = {width:2.40, height:5.80, columns:5, step:2.96};
@@ -54,13 +54,16 @@ const roomSpillColors=products.map(p=>new Color(p.tone));
 const roomSpillTops=products.map(()=>0);
 const roomSpillStrength=products.map(()=>.32);
 const roomSpillBias=products.map(()=>0);
+const roomFrontLight=products.map(()=>1);
+const roomKey={value:1};
+let roomMeshSize='';
 function bindRoomLighting(material){
-  material.customProgramCacheKey=()=> 'maison-reference-wall-v12';
+  material.customProgramCacheKey=()=> 'maison-recess-light-v15';
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{
       roomSpillSlots:{value:roomSpillSlots},roomSpillColors:{value:roomSpillColors},
       roomSpillTops:{value:roomSpillTops},roomSpillStrength:{value:roomSpillStrength},
-      roomSpillBias:{value:roomSpillBias}
+      roomSpillBias:{value:roomSpillBias},roomFrontLight:{value:roomFrontLight},roomKey
     });
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
       uniform vec3 roomSpillSlots[5];
@@ -68,6 +71,8 @@ function bindRoomLighting(material){
       uniform float roomSpillTops[5];
       uniform float roomSpillStrength[5];
       uniform float roomSpillBias[5];
+      uniform float roomFrontLight[5];
+      uniform float roomKey;
     `).replace('#include <map_fragment>',`#include <map_fragment>
       #ifdef USE_MAP
       vec2 photo=vec2(vMapUv.x,1.0-vMapUv.y);
@@ -77,17 +82,24 @@ function bindRoomLighting(material){
         vec3 slot=roomSpillSlots[i];
         float x=(photo.x-slot.x)/max(.001,slot.y);
         float y=(slot.z-photo.y)/max(.001,slot.z-roomSpillTops[i]);
-        float mask=(1.0-smoothstep(.43,.50,abs(x)))*smoothstep(-.02,.06,y)*(1.0-smoothstep(.68,.96,y));
-        float edgeDist=(abs(x)-.35)/.105;
+        // The curved top and inward side reveals follow the original artwork.
+        float arch=0.5*sqrt(max(0.0,1.0-pow(max(0.0,(y-.76)/.24),2.0)));
+        float mask=(1.0-smoothstep(arch-.035,arch,abs(x)))*smoothstep(-.02,.04,y)*(1.0-smoothstep(.94,1.0,y));
+        float edgeDist=(abs(x)-.39)/.105;
         float centerDist=x/.31;
-        float verticalDist=(y-.24)/.28;
+        float verticalDist=(y-.26)/.34;
         float edge=exp(-edgeDist*edgeDist);
-        float centerGlow=exp(-centerDist*centerDist)*0.28;
+        float centerGlow=exp(-centerDist*centerDist)*0.20;
         float falloff=exp(-verticalDist*verticalDist);
         float directional=1.0+sign(x)*roomSpillBias[i];
         float energy=(edge*directional+centerGlow)*falloff*mask*roomSpillStrength[i];
-        vec3 tint=roomSpillColors[i];
-        diffuseColor.rgb+=tint*energy*(.20+.80*sqrt(max(detailLuma,0.0)));
+        // White front spot and far-left grazing illumination, with darker
+        // inside corners. Retain the photograph's material texture.
+        float frontBeam=exp(-centerDist*centerDist*0.68)*exp(-pow(max(0.0,y-.48)*2.1,2.0))*mask;
+        float leftGrazing=mask*edge*(x<0.0?0.34:0.10);
+        diffuseColor.rgb *= 1.0 + frontBeam*(roomFrontLight[i]-1.0)*.33 + leftGrazing*(roomKey-1.0);
+        diffuseColor.rgb += roomSpillColors[i]*energy*(.30+.70*sqrt(max(detailLuma,0.0)));
+
       }
       #endif
     `);
@@ -96,7 +108,33 @@ function bindRoomLighting(material){
 function sizeRoomSurface(){
   if(!roomSurface)return;
   const h=2*(20-.52)*Math.tan(MathUtils.degToRad(camera.fov/2));
-  roomSurface.scale.set(h*mount.clientWidth/Math.max(1,mount.clientHeight),h,1);
+  const aspect=mount.clientWidth/Math.max(1,mount.clientHeight),w=h*aspect;
+  const mobile=isMobileRoom(),key=mobile+':'+aspect.toFixed(5);
+  roomSurface.scale.set(w,h,1);
+  if(roomMeshSize===key)return;
+  roomMeshSize=key;
+  // Ray-project the exact photograph onto an actual recessed surface. The
+  // original wide view stays registered pixel-for-pixel; close views reveal
+  // depth at the side jambs, arched ceiling and base instead of a flat plane.
+  const geometry=new PlaneGeometry(1,1,mobile?192:256,mobile?224:128);
+  const pos=geometry.attributes.position,uv=geometry.attributes.uv;
+  const slots=mobile?mobileSlots:desktopSlots,widths=mobile?mobileSlotsWidth:desktopSlotsWidth,shelf=mobile?mobileShelf:desktopShelf;
+  for(let i=0;i<pos.count;i++){
+    const u=uv.getX(i),v=1-uv.getY(i);let depth=0;
+    for(let n=0;n<5;n++){
+      const top=mobile?.486:desktopTop[n],nx=Math.abs((u-slots[n])/widths[n]),ny=(shelf[n]-v)/(shelf[n]-top);
+      if(nx>=.5||ny<=0||ny>=1)continue;
+      const arch=.5*Math.sqrt(Math.max(0,1-Math.pow(Math.max(0,(ny-.76)/.24),2)));
+      const side=MathUtils.smoothstep(arch-nx,0,.17);
+      const base=MathUtils.smoothstep(ny,0,.11),ceiling=1-MathUtils.smoothstep(ny,.86,1);
+      const recess=Math.min(w*widths[n]*.74,h*(shelf[n]-top)*.28);
+      depth=Math.max(depth,recess*side*base*ceiling);
+    }
+    const projection=1+depth/(20-.52);
+    pos.setXYZ(i,(u-.5)*projection,(.5-v)*projection,-depth);
+  }
+  pos.needsUpdate=true;geometry.computeVertexNormals();geometry.computeBoundingSphere();
+  roomSurface.geometry.dispose();roomSurface.geometry=geometry;
 }
 function installRoomSurface(canvas){
   if(!canvas||!renderer)return;
@@ -104,7 +142,7 @@ function installRoomSurface(canvas){
   texture.colorSpace=SRGBColorSpace;
   texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   if(!roomSurface){
-    const material=new MeshBasicMaterial({map:texture,toneMapped:false,depthTest:false,depthWrite:false});
+    const material=new MeshBasicMaterial({map:texture,toneMapped:false,depthTest:true,depthWrite:true});
     bindRoomLighting(material);
     roomSurface=new Mesh(new PlaneGeometry(1,1),material);
     roomSurface.name='Original uploaded showroom photograph';
@@ -125,9 +163,10 @@ function positionNicheLights(p,l){
   l.overhead.position.set(p.x,p.y+(BAY.height-.09)*scale,p.z-.80*scale);
   l.overhead.target.position.set(p.x,p.y+p.height*.62*scale,p.z-2.04*scale);
   l.overhead.distance=9*scale;
-  l.spill.position.set(p.x-.62*scale,p.y+p.height*.62*scale,p.z+1.55*scale);
-  l.spill.target.position.set(p.x,p.y+p.height*.45*scale,p.z);
-  l.spill.distance=4*scale;
+  const frontDistance=lighting.frontDistance/100;
+  l.spill.position.set(p.x-.52*scale,p.y+(p.height*.78+.35)*scale,p.z+2.35*scale*frontDistance);
+  l.spill.target.position.set(p.x,p.y+p.height*.48*scale,p.z);
+  l.spill.distance=8*scale*Math.max(1,frontDistance);
 }
 function positionFarKey(){
   if(!farKey)return;
@@ -315,7 +354,7 @@ function createWall(){
   for(const p of products){
     const overhead=addSpot(wall,{color:'#fff8f0',intensity:150,position:[p.x,p.y+BAY.height-.09,-.28],look:[p.x,p.y+p.height*.62,-1.52],spread:.55});
     overhead.penumbra=1;overhead.distance=9;
-    const spill=addSpot(wall,{color:p.tone,intensity:8,position:[p.x,p.y+p.height*.40,-.24],look:[p.x,p.y+p.height*.45,-2.10],spread:1.08});
+    const spill=addSpot(wall,{color:'#fff8f1',intensity:8,position:[p.x,p.y+p.height*.40,-.24],look:[p.x,p.y+p.height*.45,-2.10],spread:1.08});
     spill.distance=4;spill.penumbra=.95;
     bayLights.set(p.key,{overhead,spill});
   }
@@ -588,9 +627,9 @@ function resize(){
   width=w;height=h;
   camera.aspect=w/h;camera.updateProjectionMatrix();placeProducts();sizeRoomSurface();
   shot=null;transition=null;
-  const budget=isMobileRoom()?720000:1700000;
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,isMobileRoom()?1.35:1.75,Math.sqrt(budget/(w*h))));
-  renderer.transmissionResolutionScale=stage.dataset.state==='gallery'?(isMobileRoom()?.65:.80):(isMobileRoom()?.85:1);
+  const budget=isMobileRoom()?1550000:2200000;
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,isMobileRoom()?2.25:2,Math.sqrt(budget/(w*h))));
+  renderer.transmissionResolutionScale=stage.dataset.state==='gallery'?(isMobileRoom()?.85:.90):1;
   renderer.setSize(w,h,false);
 }
 function updateHits(){
@@ -630,7 +669,7 @@ function render(time) {
     transition=shot && !reducedMotion.matches?{from:{...shot},started:time}:null;
     for(const p of products){if(p.key!==current)p.spin=null;else if(!p.spin&&!reducedMotion.matches)p.spin={started:time};}
     stage.removeAttribute('data-arrived');
-    renderer.transmissionResolutionScale=current==='gallery'?(isMobileRoom()?.65:.80):(isMobileRoom()?.85:1);
+    renderer.transmissionResolutionScale=current==='gallery'?(isMobileRoom()?.85:.90):1;
     lastProduct = current;
   }
   // A short time-based filter smooths uneven touch/scroll events without a long camera lag.
@@ -719,22 +758,25 @@ function render(time) {
       const scale=product.group.scale.x,tune=nicheTuning[product.key];
       const gain=scale*scale;
       niche.overhead.intensity=(125+emphasis*110)*secondary*(lighting.shelf/100)*gain*tune.white;
-      niche.spill.intensity=(35+emphasis*(52+8*glint))*secondary*colourBounceGain*gain*tune.bounce;
+      const frontLevel=lighting['front_'+product.key]/100;
+      niche.spill.intensity=(48+emphasis*(68+10*glint))*secondary*gain*frontLevel;
       niche.overhead.target.position.x=product.x+lightingPointer.x*.30*scale;
       const drop=niche.overhead.position.y-niche.overhead.target.position.y;
       const tilt=Math.atan2(-.65*scale,drop)+MathUtils.degToRad(lighting.aim);
       niche.overhead.target.position.z=niche.overhead.position.z-drop*Math.tan(tilt)+lightingPointer.y*.10*scale;
-      niche.spill.position.x=product.x+(-.62+Math.sin(turn)*.38+lightingPointer.x*.25)*scale;
+      niche.spill.position.x=product.x+(-.52+Math.sin(turn)*.22+lightingPointer.x*.25)*scale;
+      niche.spill.position.z=product.z+2.35*scale*lighting.frontDistance/100;
       niche.spill.target.position.x=product.x+(Math.sin(turn)*.12+lightingPointer.x*.10)*scale;
-      niche.spill.target.position.y=product.y+(product.height*.42+lightingPointer.y*.12)*scale;
-      roomSpillStrength[index]=(.32+emphasis*.45)*secondary*(lighting.shelf/129);
+      niche.spill.target.position.y=product.y+(product.height*.48+lightingPointer.y*.12+Math.tan(MathUtils.degToRad(lighting.frontAim))*2.35*lighting.frontDistance/100)*scale;
+      roomFrontLight[index]=frontLevel/Math.max(.25,Math.pow(lighting.frontDistance/100,2));
+      roomSpillStrength[index]=Math.min(1.65,(.38+emphasis*.52)*secondary*(lighting.bounce/100)*(.30+.50*roomFrontLight[index]+.20*roomKey.value));
       roomSpillBias[index]=emphasis*.20*glint+lightingPointer.x*.12;
     }
 
     product.refraction.rotation.z = turn * .91;
     product.refraction.position.x = Math.sin(turn) * .15 + lightingPointer.x * .085;
     product.refraction.position.z = .26 + Math.cos(turn * 2) * .08;
-    product.refraction.material.opacity = (.23 + emphasis * .15) * colourBounceGain * secondary * (.88 + .12 * Math.cos(turn * 2));
+    product.refraction.material.opacity = (.23 + emphasis * .15) * colourBounceGain * (lighting.bounce/100) * secondary * (.88 + .12 * Math.cos(turn * 2));
     if (water) {
       const {pools, poolColors} = water.material.uniforms;
       pools.value[index].set(product.x + lightingPointer.x * .12,
@@ -877,7 +919,7 @@ async function start() {
     renderer.debug.onShaderError = () => { throw new Error('The 3D material could not compile.'); };
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = .98;
-    renderer.transmissionResolutionScale = isMobileRoom() ? .65 : .80;
+    renderer.transmissionResolutionScale = isMobileRoom() ? .85 : .90;
     const studio = new Scene();
     studio.background=new Color(.075,.070,.083);
     reflectionPanels(studio);
@@ -920,8 +962,11 @@ async function start() {
     stage.addEventListener('pointerleave', centerLighting);
     stage.addEventListener('pointercancel', centerLighting);
     window.Perfume3D = {spin, resetView(){scrollProgress=0;targetScrollProgress=0;}, setVisible(value){roomVisible=Boolean(value);}, setProgress(value){targetScrollProgress=MathUtils.clamp(Number(value)||0,0,1);}, setLighting(values){
-      const moved=lighting.distance!==values.distance;
+      const moved=lighting.distance!==values.distance,frontMoved=lighting.frontDistance!==values.frontDistance;
       Object.assign(lighting,values);
+      roomKey.value=Math.min(3,lighting.key/111*Math.pow(65/Math.max(20,lighting.distance),2));
+      scene.environmentIntensity=.55*lighting.reflection/100;
+      if(frontMoved)for(const p of products)positionNicheLights(p,shelves?.userData.lights.get(p.key));
       key.intensity=1500*lighting.key/100*(isMobileRoom()?mobileLightScale*mobileLightScale:1);
       if(moved){positionFarKey();}
     }};
