@@ -1,0 +1,43 @@
+name: Showroom visual verification
+on:
+  push:
+    paths:
+      - '.github/workflows/showroom-captures.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          mkdir -p screenshots
+          python3 -m http.server 8765 > /tmp/maison-http.log 2>&1 &
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
+          for(const [name,width,height,url] of [['desktop',1600,900,'?view=desktop'],['mobile',412,880,'?view=mobile']]){
+            const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1});
+            page.on('pageerror',e=>console.log(name,e.message));
+            await page.goto('http://127.0.0.1:8765/'+url,{waitUntil:'networkidle'});
+            await page.evaluate(()=>document.fonts.ready);
+            await page.waitForTimeout(2200);
+            console.log(name,await page.locator('#showroom').evaluate(e=>({background:getComputedStyle(e).backgroundImage,size:getComputedStyle(e).backgroundSize,rect:e.getBoundingClientRect().toJSON()})));
+            await page.screenshot({path:'screenshots/'+name+'.png'});
+            await page.locator('#inspectCurrent').click();
+            await page.waitForTimeout(1300);
+            await page.screenshot({path:'screenshots/'+name+'-selected.png'});
+            await page.close();
+          }
+          await browser.close();
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: showroom-desktop-mobile
+          path: screenshots/
