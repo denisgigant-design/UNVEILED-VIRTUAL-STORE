@@ -37,6 +37,9 @@ const mobileSlots=[.163,.333,.500,.667,.838];
 const desktopSlotsWidth=[.097,.100,.105,.120,.133];
 const mobileSlotsWidth=[.155,.155,.155,.155,.155];
 const desktopTop=[.306,.293,.277,.264,.245];
+// Measured centre of the actual gold platform tops in the supplied photographs.
+const desktopShelf=[.623,.624,.624,.625,.626];
+const mobileShelf=[.641,.641,.641,.641,.641];
 const nicheTuning={galet:{white:1.02,bounce:.92},rose:{white:1.00,bounce:.88},iris:{white:1.07,bounce:.94},terre:{white:.96,bounce:.82},nacre:{white:.91,bounce:.78}};
 const roomPhoto=document.querySelector('#roomPhoto'), architecture=document.querySelector('.architecture');
 let farKey=null;
@@ -75,8 +78,8 @@ function positionNicheLights(p,l){
   l.overhead.position.set(p.x,p.y+(BAY.height-.09)*scale,p.z-.80*scale);
   l.overhead.target.position.set(p.x,p.y+p.height*.62*scale,p.z-2.04*scale);
   l.overhead.distance=9*scale;
-  l.spill.position.set(p.x,p.y+p.height*.40*scale,p.z-.76*scale);
-  l.spill.target.position.set(p.x,p.y+p.height*.45*scale,p.z-2.62*scale);
+  l.spill.position.set(p.x-.62*scale,p.y+p.height*.62*scale,p.z+1.55*scale);
+  l.spill.target.position.set(p.x,p.y+p.height*.45*scale,p.z);
   l.spill.distance=4*scale;
 }
 function positionFarKey(){
@@ -94,16 +97,23 @@ function placeProducts(){
   const mobile=ratio<.9;
   const slots=mobile?mobileSlots:desktopSlots;
   const depth=20-.52, halfH=depth*Math.tan(MathUtils.degToRad(camera.fov/2)),halfW=halfH*ratio;
-  const shelf=mobile?.651:.634;
+  const shelvesY=mobile?mobileShelf:desktopShelf;
+  // A single common scale preserves the authored height ratios across all five models.
+  const ready=products.every(p=>p.group&&p.footprint);
+  const commonScale=ready?Math.min(...products.map((p,i)=>{
+    const slotWidth=(mobile?mobileSlotsWidth:desktopSlotsWidth)[i];
+    const top=mobile?.486:desktopTop[i];
+    const usableHeight=(shelvesY[i]-top)*(mobile?.88:.86);
+    return Math.min(usableHeight*halfH*2/p.height,slotWidth*.88*halfW*2/p.footprint.width);
+  })):1;
   products.forEach((p,i)=>{
     p.x=(slots[i]*2-1)*halfW;
-    p.y=(1-shelf*2)*halfH;
+    p.y=(1-shelvesY[i]*2)*halfH;
     if(p.group){
-      const slotWidth=(mobile?mobileSlotsWidth:desktopSlotsWidth)[i];
-      const top=mobile?.486:desktopTop[i];
-      const usableHeight=(shelf-top)*(mobile?.86:.82);
-      const size=Math.min(usableHeight*halfH*2/p.height,slotWidth*.91*halfW*2/p.footprint.width);
-      p.group.scale.setScalar(size);
+      p.group.scale.setScalar(commonScale);
+      // Compensate for front edge perspective so the entire base meets the top,
+      // not the vertical brass fascia below it.
+      p.y+=Math.abs(p.y)*p.footprint.depth*commonScale/(2*depth)+.012;
       p.group.position.set(p.x,p.y,p.z);
     }
     const l=shelves?.userData.lights.get(p.key);
@@ -121,13 +131,13 @@ const lightingPointer = {x: 0, y: 0, targetX: 0, targetY: 0};
 const manualTurn = {x: 0, y: 0};
 const projected = new Vector3();
 const worldPoint = new Vector3();
-const hoverGap = .016;
+const hoverGap = .003;
 
 let renderer, studioReflection, water, shelves;
 let width = 0, height = 0, previousTime = 0;
 let presented = false;
 let shot = null, lastProduct = 'gallery';
-const spinDuration = 1750;
+const spinDuration = 2350;
 const additiveBlending = 2; // Three.js AdditiveBlending, omitted from the local bundle exports.
 
 function contactTexture() {
@@ -333,10 +343,10 @@ async function loadBottle(product, loader) {
       material.roughness = .028;
       material.envMapIntensity = 1.55;
     } else if (/crystal/i.test(material.name)) {
-      material.color.set(product.glass).lerp(new Color('#ffffff'),.54);
+      material.color.set(product.glass).lerp(new Color(product.tone),.34);
       material.attenuationColor = new Color(product.absorption);
-      material.attenuationDistance = product.distance*1.7;
-      material.transmission = .986;
+      material.attenuationDistance = product.distance*.82;
+      material.transmission = .965;
       material.thickness = product.thickness*1.45;
       material.ior = 1.512;
       material.roughness = .018;
@@ -425,7 +435,7 @@ function productFrame(p,aspect){
   const h=p.height*scale;
   const mobile=aspect<.9;
   const turnWidth=Math.hypot(p.footprint.width,p.footprint.depth)*scale;
-  const radius=Math.max(h/(2*angle*(mobile?.52:.62)),turnWidth/(2*angle*aspect*(mobile?.78:.48)),.8);
+  const radius=Math.max(h/(2*angle*(mobile?.58:.62)),turnWidth/(2*angle*aspect*(mobile?.85:.48)),.8)+p.footprint.depth*scale*.20;
   // Keep the flacon centred on phones above the description, and to the
   // right of the description on desktop, without rotating the camera plane.
   const x=p.x-(mobile?0:.30)*radius*angle*aspect;
@@ -438,7 +448,7 @@ function spin(key) {
   const product = products.find(item => item.key === key);
   if (!product || reducedMotion.matches) return;
   if (product.spin && performance.now() - product.spin.started < spinDuration) return;
-  product.spin = {started: performance.now()};
+  product.spin = {started: performance.now()+(lastProduct===key?0:1450)};
 }
 
 function spinAngle(product, time) {
@@ -494,6 +504,7 @@ function render(time) {
     manualTurn.x = manualTurn.y = 0;
     pointerStates.clear();
     transition=shot && !reducedMotion.matches?{from:{...shot},started:time}:null;
+    for(const p of products){p.spin=null;if(p.key===current&&!reducedMotion.matches)p.spin={started:time+(transition?1450:100)};}
     lastProduct = current;
   }
   const next = frame();
@@ -555,7 +566,7 @@ function render(time) {
     product.fluidMotion.z=seconds;
     product.lastTurn=turn;product.lastPitch=pitch;
     const glint = Math.sin(turn * 2 + pitch + lightingPointer.x * .38);
-    product.fluidLight.value = .48 + emphasis * (1.02 + .28 * glint);
+    product.fluidLight.value = .96 + emphasis * (1.45 + .40 * glint);
     product.shadow.position.x = orbitX + lightingPointer.x * -.06;
     product.shadow.position.z = orbitZ + .06;
     const contactScale = 1.03 + orbitY * .45;
@@ -567,13 +578,14 @@ function render(time) {
     if (niche) {
       const scale=product.group.scale.x,tune=nicheTuning[product.key];
       const gain=scale*scale;
-      niche.overhead.intensity=(210+emphasis*134)*secondary*whiteShelfGain*(lighting.shelf/100)*gain*tune.white;
-      niche.spill.intensity=(15+emphasis*(20+8*glint))*secondary*colourBounceGain*gain*tune.bounce;
+      niche.overhead.intensity=(210+emphasis*(170+22*glint))*secondary*whiteShelfGain*(lighting.shelf/100)*gain*tune.white;
+      niche.spill.intensity=(22+emphasis*(24+10*glint))*secondary*colourBounceGain*gain*tune.bounce;
       niche.overhead.target.position.x=product.x+lightingPointer.x*.30*scale;
       const drop=niche.overhead.position.y-niche.overhead.target.position.y;
       const tilt=Math.atan2(1.24*scale,drop)+MathUtils.degToRad(lighting.aim);
       niche.overhead.target.position.z=niche.overhead.position.z-drop*Math.tan(tilt)+lightingPointer.y*.10*scale;
-      niche.spill.target.position.x=product.x+(Math.sin(turn)*.25+lightingPointer.x*.22)*scale;
+      niche.spill.position.x=product.x+(-.62+Math.sin(turn)*.38+lightingPointer.x*.25)*scale;
+      niche.spill.target.position.x=product.x+(Math.sin(turn)*.12+lightingPointer.x*.10)*scale;
       niche.spill.target.position.y=product.y+(product.height*.42+lightingPointer.y*.12)*scale;
     }
 
@@ -688,8 +700,8 @@ function fallback(error) {
 
 function reflectionPanels(environment) {
   const panels = [
-    {size: [2.2, 5.1], position: [-3.3, 2.4, 2.9], color: '#fff4e9', energy: 5.4},
-    {size: [.71, 4.1], position: [4.2, .65, 2.35], color: '#f2f4ff', energy: 1.65},
+    {size: [1.45, 5.1], position: [-4.6, 1.4, 2.5], color: '#fff4e9', energy: 3.5},
+    {size: [.71, 4.1], position: [4.2, .65, 2.35], color: '#f2f4ff', energy: 2.5},
     {size: [3.2, 1.0], position: [.25, 4.25, .6], color: '#fff5ec', energy: 2.75}
   ];
   for (const {size, position, color, energy} of panels) {
@@ -732,8 +744,8 @@ async function start() {
     pmrem.dispose();
     studio.traverse(item=>{item.geometry?.dispose();item.material?.dispose();});
     scene.environment = studioReflection.texture;
-    scene.environmentIntensity = .49;
-    scene.add(new AmbientLight('#d4d7ed',.026));
+    scene.environmentIntensity = .62;
+    scene.add(new AmbientLight('#e7e9ff',.085));
     // Grazing incidence exposes the left flanks of fractures across the facade.
     const key=addSpot(scene,{color:'#e4e2f3',intensity:1500*1.11,
       position:[-5-16*.65,2+11.5*.65,.9+5.6*.65],look:[-5,2,.9],spread:.77});
