@@ -81,7 +81,7 @@ function makeFabric(id, texture) {
 }
 export function createShowroom(canvas,state,spots,onError) {
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'low-power'});
-  renderer.setClearColor(0,0);renderer.setPixelRatio(Math.min(devicePixelRatio,1.55));
+  renderer.setClearColor(0,0);renderer.setPixelRatio(Math.min(devicePixelRatio,2.5));
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.VSMShadowMap;
   const world=new T.Scene(),camera=new T.OrthographicCamera(-4,4,2.4,-2.4,.1,40);
   world.add(new T.HemisphereLight(0xfff8f2,0xb7afac,1.65));
@@ -125,6 +125,10 @@ export function createShowroom(canvas,state,spots,onError) {
   });
   const spot=new T.SpotLight(0xffe6bf,0,13,.46,.74,1.3);world.add(spot,spot.target);
   const scenePlate=canvas.parentElement.querySelector('.architecture');
+  const roomMedia=matchMedia('(max-width: 700px) and (orientation: portrait)');
+  let roomLoad=0;
+  function loadRoom(){const token=++roomLoad;const image=new Image();const path='editorial/maison-room-'+(roomMedia.matches?'mobile':'desktop')+'.webp';image.onload=()=>{if(token!==roomLoad)return;scenePlate.style.backgroundImage='url("'+path+'")';scenePlate.classList.add('full-room');dirty=true;};image.onerror=()=>{if(token!==roomLoad)return;scenePlate.style.removeProperty('background-image');scenePlate.classList.remove('full-room');dirty=true;};image.src=path;}
+  roomMedia.addEventListener?.('change',loadRoom);loadRoom();
   let last=0,center=state.rail,zoom=0,aimY=0,lastId=null,oldRail=state.rail,oldRot=0,oldTilt=0,lastPulse=0,lightLevel=0;
   let sway=0,velocity=0,fold=0,foldV=0,W=0,H=0,previous='';
   function ease(current,target,blend){const value=lerp(current,target,blend);return Math.abs(value-target)<.0008?target:value;}
@@ -150,17 +154,22 @@ export function createShowroom(canvas,state,spots,onError) {
     for(const s of slots)s.pull=ease(s.pull,s.p===picked?1:0,blend);
     const sig=[w,h,center,zoom,aimY,sway,fold,state.rotation,state.tilt,lightLevel,focus.id,...slots.map(s=>s.pull),...slots.map(s=>s.front||0)].join('|');
     if(!dirty&&previous===sig)return;dirty=false;previous=sig;
-    if(w!==W||h!==H){renderer.setSize(w,h,false);W=w;H=h;}
+    if(w!==W||h!==H){renderer.setPixelRatio(Math.min(devicePixelRatio,2.5,Math.sqrt(3200000/(w*h))));renderer.setSize(w,h,false);W=w;H=h;}
     const cx=center*spacing,vw=zoom*aspect;
     camera.left=-vw/2;camera.right=vw/2;camera.top=zoom/2;camera.bottom=-zoom/2;
     camera.position.set(cx,aimY+.38,12);camera.lookAt(cx,aimY,0);camera.updateProjectionMatrix();camera.updateMatrixWorld();
     key.target.position.set(cx,0,0);key.position.set(cx-2.7,3.8,7.8);
     spot.position.set(cx,3.8,3.8);spot.target.position.set(cx,pivotY-prof[0]*.5,0);spot.color.set(focus.accent);spot.intensity=lightLevel*7.5;
-    // Keep the photographic floor junction on the plane that receives the shadow.
-    const seam=projected.set(cx,groundY,wallZ).project(camera).y;
-    const seamPx=(1-seam)*h*.5,photoH=Math.max(h,w/1.5,seamPx/.79,(h-seamPx)/.21);
-    scenePlate.style.backgroundSize='auto '+photoH+'px';
-    scenePlate.style.backgroundPosition='center '+(seamPx-photoH*.79)+'px';
+    // The full-resolution architecture is independent from the garment camera.
+    // Move only the invisible shadow receiver to the fixed photographic floor seam.
+    const seamFraction=scenePlate.classList.contains('full-room')?.755:.79;
+    const desiredY=1-2*seamFraction;
+    const rayPoint=new T.Vector3(0,desiredY,0).unproject(camera);
+    const rayDir=new T.Vector3();camera.getWorldDirection(rayDir);
+    const wallPoint=rayPoint.clone().addScaledVector(rayDir,(wallZ-rayPoint.z)/rayDir.z);
+    const receiverY=Math.min(-1.85,wallPoint.y);
+    floor.position.y=receiverY;
+    wall.position.y=receiverY+7;
     for(const s of slots){
       const offset=s.index-center, active=s.p===focus;
       const front=active?1:0;
