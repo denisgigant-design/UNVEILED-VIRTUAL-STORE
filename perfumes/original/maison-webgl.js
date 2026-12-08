@@ -34,28 +34,55 @@ const phoneLayout=matchMedia('(max-width:679px) and (orientation:portrait)');
 let stacked=false;
 const desktopSlots=[.356,.472,.585,.713,.860];
 const mobileSlots=[.163,.333,.500,.667,.838];
+const desktopSlotsWidth=[.097,.100,.105,.120,.133];
+const mobileSlotsWidth=[.155,.155,.155,.155,.155];
+const desktopTop=[.306,.293,.277,.264,.245];
+const nicheTuning={galet:{white:1.02,bounce:.92},rose:{white:1.00,bounce:.88},iris:{white:1.07,bounce:.94},terre:{white:.96,bounce:.82},nacre:{white:.91,bounce:.78}};
+const roomPhoto=document.querySelector('#roomPhoto'), architecture=document.querySelector('.architecture');
+let farKey=null;
+function positionNicheLights(p,l){
+  if(!l)return;
+  const scale=p.group?.scale.x||1;
+  // Preserve the original rig's local offsets and inverse-square illumination
+  // as each flacon is fitted to a differently sized photographic niche.
+  l.overhead.position.set(p.x,p.y+(BAY.height-.09)*scale,p.z-.80*scale);
+  l.overhead.target.position.set(p.x,p.y+p.height*.62*scale,p.z-2.04*scale);
+  l.overhead.distance=9*scale;
+  l.spill.position.set(p.x,p.y+p.height*.40*scale,p.z-.76*scale);
+  l.spill.target.position.set(p.x,p.y+p.height*.45*scale,p.z-2.62*scale);
+  l.spill.distance=4*scale;
+}
+function positionFarKey(){
+  if(!farKey)return;
+  const center=products.reduce((a,p)=>a+p.x,0)/products.length;
+  const distance=lighting.distance/100;
+  farKey.position.set(center-16*distance,2+11.5*distance,.9+5.6*distance);
+  farKey.target.position.set(center,2,.9);
+  farKey.shadow.camera.far=46*Math.max(1,distance);
+  farKey.shadow.camera.updateProjectionMatrix();
+  renderer.shadowMap.needsUpdate=true;
+}
 function placeProducts(){
   const ratio=mount.clientWidth/Math.max(1,mount.clientHeight);
   const mobile=ratio<.9;
   const slots=mobile?mobileSlots:desktopSlots;
   const depth=20-.52, halfH=depth*Math.tan(MathUtils.degToRad(camera.fov/2)),halfW=halfH*ratio;
-  const shelf=mobile?.643:.625;
+  const shelf=mobile?.651:.634;
   products.forEach((p,i)=>{
     p.x=(slots[i]*2-1)*halfW;
     p.y=(1-shelf*2)*halfH;
     if(p.group){
-      const size=Math.min((mobile?.165:.245)*halfH*2/p.height, (mobile?.125:.083)*halfW*2/p.footprint.width);
+      const slotWidth=(mobile?mobileSlotsWidth:desktopSlotsWidth)[i];
+      const top=mobile?.486:desktopTop[i];
+      const usableHeight=(shelf-top)*(mobile?.86:.82);
+      const size=Math.min(usableHeight*halfH*2/p.height,slotWidth*.91*halfW*2/p.footprint.width);
       p.group.scale.setScalar(size);
       p.group.position.set(p.x,p.y,p.z);
     }
     const l=shelves?.userData.lights.get(p.key);
-    if(l){
-      l.overhead.position.set(p.x,p.y+BAY.height-.09,-.28);
-      l.overhead.target.position.set(p.x,p.y+p.height*.62,-1.52);
-      l.spill.position.set(p.x,p.y+p.height*.40,-.24);
-      l.spill.target.position.set(p.x,p.y+p.height*.45,-2.10);
-    }
+    positionNicheLights(p,l);
   });
+  positionFarKey();
 }
 
 const layouts=new Map();
@@ -369,8 +396,14 @@ function galleryFrame(aspect){return viewAround({x:0,y:0,z:0},20,0,0);}
 function productFrame(p,aspect){
   const scale=p.group?.scale.x||1;
   const h=p.height*scale;
-  const radius=Math.max(h/(2*angle*(aspect<.9?.42:.62)),p.footprint.width*scale/(2*angle*aspect*.45));
-  return viewAround({x:p.x,y:p.y+h*.50,z:p.z},radius,0,0,1);
+  const mobile=aspect<.9;
+  const turnWidth=Math.hypot(p.footprint.width,p.footprint.depth)*scale;
+  const radius=Math.max(h/(2*angle*(mobile?.52:.62)),turnWidth/(2*angle*aspect*(mobile?.78:.48)),.8);
+  // Keep the flacon centred on phones above the description, and to the
+  // right of the description on desktop, without rotating the camera plane.
+  const x=p.x-(mobile?0:.30)*radius*angle*aspect;
+  const y=p.y+h*.5-(mobile?.14:0)*radius*angle;
+  return viewAround({x,y,z:p.z},radius,0,0,1);
 }
 function frame(){const selected=products.find(p=>p.key===stage.dataset.state);return selected?productFrame(selected,camera.aspect):galleryFrame(camera.aspect);}
 
@@ -448,6 +481,12 @@ function render(time) {
   }
   camera.position.set(shot.x, shot.y, shot.z);
   camera.lookAt(shot.aimX, shot.aimY, shot.aimZ);
+  // The image represents the gallery camera's original framing at z=.52.
+  // Reproject it with the same position and focal length, not a second zoom.
+  const roomDepth=Math.max(.1,shot.z-.52), roomScale=(20-.52)/roomDepth;
+  const px=-shot.x*height/(2*angle*roomDepth),py=shot.y*height/(2*angle*roomDepth);
+  const roomTransform='translate3d('+px+'px,'+py+'px,0) scale('+roomScale+')';
+  roomPhoto.style.transform=roomTransform;architecture.style.transform=roomTransform;
   const seconds = time / 1000;
   const reach = reducedMotion.matches ? 0 : 1;
   lightingPointer.x = MathUtils.damp(lightingPointer.x, lightingPointer.targetX * reach, 3.8, dt);
@@ -455,12 +494,13 @@ function render(time) {
   const selectedProduct=products.find(product=>current===product.key);
   const inspection=shelves?.userData.inspection;
   if(inspection){
-    inspection.intensity=selectedProduct?MathUtils.clamp(shot.focus,0,1)*116*whiteShelfGain*(lighting.selection/100):0;
+    const scale=selectedProduct?.group?.scale.x||1;
+    inspection.intensity=selectedProduct?MathUtils.clamp(shot.focus,0,1)*116*whiteShelfGain*(lighting.selection/100)*scale*scale:0;
     inspection.userData.selected=selectedProduct?.key??null;
     if(selectedProduct){
-      inspection.position.set(selectedProduct.x-.12,selectedProduct.y+BAY.height-.12,-.59);
-      inspection.target.position.set(selectedProduct.x+lightingPointer.x*.18,
-        selectedProduct.y+selectedProduct.height*.94,.46+lightingPointer.y*.14);
+      inspection.position.set(selectedProduct.x-.12*scale,selectedProduct.y+(BAY.height-.12)*scale,selectedProduct.z-1.11*scale);
+      inspection.target.position.set(selectedProduct.x+lightingPointer.x*.18*scale,
+        selectedProduct.y+selectedProduct.height*.94*scale,selectedProduct.z+(-.06+lightingPointer.y*.14)*scale);
     }
   }
   for (const [index, product] of products.entries()) {
@@ -498,14 +538,16 @@ function render(time) {
     const secondary = 1 - otherFocus * .81;
     const niche = shelves?.userData.lights.get(product.key);
     if (niche) {
-      niche.overhead.intensity=(210+emphasis*134)*secondary*whiteShelfGain*(lighting.shelf/100);
-      niche.spill.intensity=(15+emphasis*(20+8*glint))*secondary*colourBounceGain;
-      niche.overhead.target.position.x=product.x+lightingPointer.x*.30;
+      const scale=product.group.scale.x,tune=nicheTuning[product.key];
+      const gain=scale*scale;
+      niche.overhead.intensity=(210+emphasis*134)*secondary*whiteShelfGain*(lighting.shelf/100)*gain*tune.white;
+      niche.spill.intensity=(15+emphasis*(20+8*glint))*secondary*colourBounceGain*gain*tune.bounce;
+      niche.overhead.target.position.x=product.x+lightingPointer.x*.30*scale;
       const drop=niche.overhead.position.y-niche.overhead.target.position.y;
-      const tilt=Math.atan2(1.24,drop)+MathUtils.degToRad(lighting.aim);
-      niche.overhead.target.position.z=niche.overhead.position.z-drop*Math.tan(tilt)+lightingPointer.y*.10;
-      niche.spill.target.position.x=product.x+Math.sin(turn)*.25+lightingPointer.x*.22;
-      niche.spill.target.position.y=product.y+product.height*.42+lightingPointer.y*.12;
+      const tilt=Math.atan2(1.24*scale,drop)+MathUtils.degToRad(lighting.aim);
+      niche.overhead.target.position.z=niche.overhead.position.z-drop*Math.tan(tilt)+lightingPointer.y*.10*scale;
+      niche.spill.target.position.x=product.x+(Math.sin(turn)*.25+lightingPointer.x*.22)*scale;
+      niche.spill.target.position.y=product.y+(product.height*.42+lightingPointer.y*.12)*scale;
     }
 
     product.refraction.rotation.z = turn * .91;
@@ -599,6 +641,7 @@ function controls(element) {
 function fallback(error) {
   console.warn('3D showroom switched to image previews.', error);
   document.documentElement.classList.remove('glb-live');
+  roomPhoto.style.transform='';architecture.style.transform='';
   stage.removeEventListener('pointermove', trackLighting);
   stage.removeEventListener('pointerdown', trackLighting);
   stage.removeEventListener('pointerup', releaseLighting);
@@ -629,6 +672,7 @@ function reflectionPanels(environment) {
 }
 
 function trackLighting(event) {
+  if(event.target.closest?.('#desk,#bag,.nav,.detail'))return;
   const rect = (stage.dataset.state === 'gallery' ? stage : dragArea).getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
   lightingPointer.targetX = MathUtils.clamp((event.clientX - rect.left) / rect.width * 2 - 1, -1, 1);
@@ -663,6 +707,7 @@ async function start() {
     // Grazing incidence exposes the left flanks of fractures across the facade.
     const key=addSpot(scene,{color:'#e4e2f3',intensity:1500*1.11,
       position:[-5-16*.65,2+11.5*.65,.9+5.6*.65],look:[-5,2,.9],spread:.77});
+    farKey=key;
     key.penumbra=.95;key.castShadow=true;
     key.shadow.mapSize.set(1024,1024);
     key.shadow.camera.near=1;key.shadow.camera.far=46;
@@ -693,11 +738,7 @@ async function start() {
       Object.assign(lighting,values);
       key.intensity=1500*lighting.key/100;
       if(moved){
-        const scale=lighting.distance/100;
-        key.position.set(-5-16*scale,2+11.5*scale,.9+5.6*scale);
-        key.shadow.camera.far=46*Math.max(1,scale);
-        key.shadow.camera.updateProjectionMatrix();
-        renderer.shadowMap.needsUpdate=true;
+        positionFarKey();
       }
     }};
     renderer.setAnimationLoop(time => {
