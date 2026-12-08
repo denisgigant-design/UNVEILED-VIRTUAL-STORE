@@ -9,6 +9,10 @@ import {
 const stage = document.querySelector('#stage');
 const mount = document.querySelector('#showroom3d');
 const dragArea = document.querySelector('#product-drag');
+const detailCopy=document.querySelector('.detail-copy');
+let detailPanelHeight=0;
+const detailObserver=new ResizeObserver(()=>{detailPanelHeight=detailCopy.offsetHeight;});
+detailObserver.observe(detailCopy);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const scene = new Scene();
 const camera = new PerspectiveCamera(34, 1, .07, 65);
@@ -51,6 +55,7 @@ let roomSurface=null, roomTexture=null;
 // visible through the glass transmission buffer (rather than painted over bottles).
 const roomSpillSlots=products.map(()=>new Vector3());
 const roomSpillColors=products.map(p=>new Color(p.tone));
+const roomSpillBase=products.map(p=>new Color(p.tone).lerp(new Color(p.liquid),.28));
 const roomSpillTops=products.map(()=>0);
 const roomSpillStrength=products.map(()=>.32);
 const roomSpillBias=products.map(()=>0);
@@ -622,9 +627,8 @@ function productFrame(p,aspect,focus=1){
   let radius=Math.max(nicheHeight/(2*angle*.70),nicheWidth/(2*angle*aspect*(mobile?.80:.55)),p.height*scale/(2*angle*.42),.8)*.99;
   let desiredY=p.y+nicheHeight*.49;
   if(mobile){
-    const panel=stage.querySelector('.detail-copy');
-    const stageH=Math.max(1,mount.clientHeight);
-    const panelHeight=panel?.offsetHeight||stageH*.23;
+    const stageH=Math.max(1,height||mount.clientHeight);
+    const panelHeight=detailPanelHeight||stageH*.23;
     const panelBottom=Math.max(8,stageH*.025);
     const panelTop=1-(panelHeight+panelBottom)/stageH;
     const baseScreen=MathUtils.clamp(panelTop-.045,.51,.69);
@@ -829,7 +833,7 @@ function render(time) {
       niche.spill.target.position.y=product.y+(product.height*.48+lightingPointer.y*.12+Math.tan(MathUtils.degToRad(lighting.frontAim))*2.35*lighting.frontDistance/100)*scale;
       roomFrontLight[index]=frontLevel/Math.max(.25,Math.pow(lighting.frontDistance/100,2));
       roomSpillStrength[index]=Math.min(1.65,(.38+emphasis*.52)*secondary*(lighting.bounce/100)*(.30+.50*roomFrontLight[index]+.20*roomKey.value));
-      roomSpillColors[index].set(product.tone).lerp(new Color(product.liquid),.28);const wallLuma=roomSpillColors[index].r*.2126+roomSpillColors[index].g*.7152+roomSpillColors[index].b*.0722;
+      roomSpillColors[index].copy(roomSpillBase[index]);const wallLuma=roomSpillColors[index].r*.2126+roomSpillColors[index].g*.7152+roomSpillColors[index].b*.0722;
       const tintSaturation=Math.min(2.2,lighting.bounceSaturation/100);
       roomSpillColors[index].r=Math.max(0,wallLuma+(roomSpillColors[index].r-wallLuma)*tintSaturation);roomSpillColors[index].g=Math.max(0,wallLuma+(roomSpillColors[index].g-wallLuma)*tintSaturation);roomSpillColors[index].b=Math.max(0,wallLuma+(roomSpillColors[index].b-wallLuma)*tintSaturation);
       roomSpillBias[index]=emphasis*.20*glint+lightingPointer.x*.12;
