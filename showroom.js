@@ -172,7 +172,7 @@ export function createShowroom(canvas,state,spots,onError) {
     foldV+=(-65*fold-5.2*foldV+20*sway)*dt;fold+=foldV*dt;
     if(state.reduced||Math.abs(velocity)+Math.abs(sway)+Math.abs(fold)+Math.abs(foldV)<.002)sway=velocity=fold=foldV=0;
     for(const s of slots)s.pull=ease(s.pull,s.p===picked?1:0,blend);
-    const sig=[w,h,center,zoom,aimY,sway,fold,wiggle,state.rotation,state.tilt,outlinePower,trace,focus.id,...slots.map(s=>s.pull),...slots.map(s=>s.front||0)].join('|');
+    const sig=[w,h,center,zoom,aimY,sway,fold,wiggle,state.rotation,state.tilt,outlinePower,trace,focus.id,...slots.map(s=>s.pull),...slots.map(s=>s.front||0),...slots.map(s=>s.root.rotation.y)].join('|');
     if(!dirty&&previous===sig)return;dirty=false;previous=sig;
     if(w!==W||h!==H){renderer.setPixelRatio(Math.min(devicePixelRatio,2.5,Math.sqrt(3200000/(w*h))));renderer.setSize(w,h,false);maskTarget.setSize(Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));outlineMaterial.uniforms.pixel.value.set(1/w,1/h);W=w;H=h;}
     const cx=center*spacing,vw=zoom*aspect;
