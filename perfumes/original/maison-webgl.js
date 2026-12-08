@@ -30,7 +30,7 @@ const entries = [
     tone:'#72dfd3', glass:'#e1faf6', absorption:'#56b8ad', liquid:'#21b6a5', distance:1.2, thickness:.035, rest:.05, shape:[.89,.86,2.1]}
 ];
 const products = entries.map(d=>({...d,z:.52}));
-const phoneLayout=matchMedia('(max-width:679px) and (orientation:portrait)');
+const isMobileRoom=()=>window.MaisonRoomView==='mobile';
 let stacked=false;
 const desktopSlots=[.356,.472,.585,.713,.860];
 const mobileSlots=[.163,.333,.500,.667,.838];
@@ -50,7 +50,7 @@ let roomSurface=null, roomTexture=null;
 function sizeRoomSurface(){
   if(!roomSurface)return;
   const h=2*(20-.52)*Math.tan(MathUtils.degToRad(camera.fov/2));
-  roomSurface.scale.set(h*mount.clientWidth/Math.max(1,mount.clientHeight),h,1);
+  roomSurface.scale.set(h*(isMobileRoom()?9/16:16/9),h,1);
 }
 function installRoomSurface(canvas){
   if(!canvas||!renderer)return;
@@ -93,8 +93,8 @@ function positionFarKey(){
   renderer.shadowMap.needsUpdate=true;
 }
 function placeProducts(){
-  const ratio=mount.clientWidth/Math.max(1,mount.clientHeight);
-  const mobile=ratio<.9;
+  const ratio=isMobileRoom()?9/16:16/9;
+  const mobile=isMobileRoom();
   const slots=mobile?mobileSlots:desktopSlots;
   const depth=20-.52, halfH=depth*Math.tan(MathUtils.degToRad(camera.fov/2)),halfW=halfH*ratio;
   const shelvesY=mobile?mobileShelf:desktopShelf;
@@ -444,7 +444,7 @@ function viewAround({x, y, z}, radius, yaw, elevation, amount = 0) {
 
 function galleryFrame(aspect){return viewAround({x:0,y:0,z:0},20,0,0);}
 function productFrame(p,aspect,focus=1){
-  const i=products.indexOf(p),mobile=aspect<.9;
+  const i=products.indexOf(p),mobile=isMobileRoom();
   const scale=p.group?.scale.x||1;
   const halfH=(20-.52)*angle;
   const nicheHeight=2*halfH*((mobile?mobileShelf:desktopShelf)[i]-(mobile?.486:desktopTop[i]));
@@ -464,7 +464,7 @@ function flyThrough(aspect,progress){
   const wide=galleryFrame(aspect);
   const p=MathUtils.clamp(progress,0,1);
   if(p<=0||p>=1)return wide;
-  const mobile=aspect<.9,halfH=(20-.52)*angle;
+  const mobile=isMobileRoom(),halfH=(20-.52)*angle;
   const radius=(20-.52)*(mobile?.48:.50);
   const limitX=halfH*aspect-radius*angle*aspect;
   const limitY=halfH-radius*angle;
@@ -503,7 +503,8 @@ function resize(){
   const w=mount.clientWidth,h=mount.clientHeight;
   if(!w||!h||(width===w&&height===h))return;
   width=w;height=h;
-  camera.aspect=w/h;camera.updateProjectionMatrix();placeProducts();sizeRoomSurface();
+  camera.aspect=isMobileRoom()?9/16:16/9;camera.updateProjectionMatrix();placeProducts();sizeRoomSurface();
+  shot=null;transition=null;
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,2,Math.sqrt(3000000/(w*h))));
   renderer.setSize(w,h,false);
 }
