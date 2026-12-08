@@ -188,11 +188,11 @@ dialog{inset:0 0 0 auto;position:fixed;margin:0;height:100%;max-height:100dvh;wi
 @media(max-height:500px) and (orientation:landscape){.showroom-heading{inset:auto 16px 9px auto}.showroom-heading h1{font-size:30px}}
 
 /* MAISON 11 — desktop mode follows layout width, not physical phone orientation. */
-#railJourney{--room-height:min(100svh,56.25vw);--room-image:url('editorial/maison-room-desktop.webp?v=maison12')}
+#railJourney{--room-height:min(100svh,56.25vw);--room-image:url('editorial/maison-room-desktop.webp?v=maison13')}
 #showroom{background-size:100% 100%;background-position:top center}
-@media(max-width:760px) and (orientation:portrait){#railJourney{--room-height:100svh;--room-image:url('editorial/maison-room-mobile.webp?v=maison12')}#showroom{background-size:cover;background-position:left center}}
-:root[data-view=desktop] #railJourney{--room-height:min(100svh,56.25vw);--room-image:url('editorial/maison-room-desktop.webp?v=maison12')}
+@media(max-width:760px) and (orientation:portrait){#railJourney{--room-height:100svh;--room-image:url('editorial/maison-room-mobile.webp?v=maison13')}#showroom{background-size:cover;background-position:left center}}
+:root[data-view=desktop] #railJourney{--room-height:min(100svh,56.25vw);--room-image:url('editorial/maison-room-desktop.webp?v=maison13')}
 :root[data-view=desktop] #showroom{background-size:100% 100%;background-position:top center}
-:root[data-view=mobile] #railJourney{--room-height:100svh;--room-image:url('editorial/maison-room-mobile.webp?v=maison12')}
+:root[data-view=mobile] #railJourney{--room-height:100svh;--room-image:url('editorial/maison-room-mobile.webp?v=maison13')}
 :root[data-view=mobile] #showroom{background-size:cover;background-position:left center}
 @media(max-width:760px) and (orientation:portrait){:root[data-view=desktop] #railJourney{--room-height:56.25vw}:root[data-view=desktop] .control-deck,:root[data-view=desktop] .has-selection .control-deck{flex-basis:64px;min-height:64px}:root[data-view=desktop] .showroom-heading{bottom:4px;right:8px}:root[data-view=desktop] .showroom-heading h1{font-size:20px}:root[data-view=desktop] .mast{position:absolute;height:34px}:root[data-view=desktop] .mast .brand img:first-child{width:24px;height:24px}:root[data-view=desktop] .mast .brand img:last-child{width:100px}}
