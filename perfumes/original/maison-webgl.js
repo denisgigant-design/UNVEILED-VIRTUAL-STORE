@@ -50,7 +50,7 @@ let roomSurface=null, roomTexture=null;
 function sizeRoomSurface(){
   if(!roomSurface)return;
   const h=2*(20-.52)*Math.tan(MathUtils.degToRad(camera.fov/2));
-  roomSurface.scale.set(h*(isMobileRoom()?9/16:16/9),h,1);
+  roomSurface.scale.set(h*mount.clientWidth/Math.max(1,mount.clientHeight),h,1);
 }
 function installRoomSurface(canvas){
   if(!canvas||!renderer)return;
@@ -93,7 +93,7 @@ function positionFarKey(){
   renderer.shadowMap.needsUpdate=true;
 }
 function placeProducts(){
-  const ratio=isMobileRoom()?9/16:16/9;
+  const ratio=mount.clientWidth/Math.max(1,mount.clientHeight);
   const mobile=isMobileRoom();
   const slots=mobile?mobileSlots:desktopSlots;
   const depth=20-.52, halfH=depth*Math.tan(MathUtils.degToRad(camera.fov/2)),halfW=halfH*ratio;
@@ -503,7 +503,7 @@ function resize(){
   const w=mount.clientWidth,h=mount.clientHeight;
   if(!w||!h||(width===w&&height===h))return;
   width=w;height=h;
-  camera.aspect=isMobileRoom()?9/16:16/9;camera.updateProjectionMatrix();placeProducts();sizeRoomSurface();
+  camera.aspect=w/h;camera.updateProjectionMatrix();placeProducts();sizeRoomSurface();
   shot=null;transition=null;
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,2,Math.sqrt(3000000/(w*h))));
   renderer.setSize(w,h,false);
