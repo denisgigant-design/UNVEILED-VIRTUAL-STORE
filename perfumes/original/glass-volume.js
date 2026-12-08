@@ -11,6 +11,7 @@ uniform float fluidLight;
 uniform float fillHeight;
 uniform float liquidSaturation;
 uniform float liquidOpacity;
+uniform float liquidTransmission;
 
 void refractThroughLiquid(inout vec3 diffuseLight) {
   vec3 ray = normalize(glassPoint - bottleEye);
@@ -58,14 +59,17 @@ void refractThroughLiquid(inout vec3 diffuseLight) {
   float opacity=clamp(liquidOpacity,0.0,0.70);
   vec3 saturatedDye=pow(max(dye,vec3(0.005)),vec3(max(0.02,saturation*1.16)));
   vec3 filterColor=mix(vec3(0.075),vec3(1.0),saturatedDye);
-  vec3 transmitted=compensated*filterColor*1.07;
+  // The transmitted image (including the reverse label and tube) stays sharp.
+  // Transmission adjusts the light passing through, independently of dye density.
+  float transmission=clamp(liquidTransmission,0.55,1.30);
+  vec3 transmitted=compensated*filterColor*1.07*transmission;
   // Adjustable body density, but retain an image-bearing transmitted component
   // even at the strongest setting (labels and the dip tube remain visible).
-  float haze=opacity*(1.0-exp(-pathDepth*0.85));
-  vec3 bodyColor=filterColor*0.11;
+  float haze=opacity*(1.0-exp(-pathDepth*0.65));
+  vec3 bodyColor=filterColor*0.075*min(fluidLight,2.0);
   vec3 liquid=mix(transmitted,bodyColor,haze);
   diffuseLight = mix(incoming,liquid,wet*0.97)
-    + fluidColor*wet*min(fluidLight,1.4)*0.008
+    + fluidColor*wet*min(fluidLight,2.0)*0.012
     + mix(vec3(0.92),fluidColor,0.22)*meniscus*min(fluidLight,1.4)*0.012;
 }
 `;
@@ -81,11 +85,12 @@ export function addLiquidRefraction(mesh, bounds, product, fillHeight) {
     fluidLight: product.fluidLight,
     liquidSaturation:product.liquidSaturation,
     liquidOpacity:product.liquidOpacity,
+    liquidTransmission:product.liquidTransmission,
     bottleSpace: {value: mesh.matrixWorld.clone()}
   };
   mesh.userData.hasLiquidRefraction = true;
   mesh.material.userData.liquidView = uniforms.bottleEye.value;
-  mesh.material.customProgramCacheKey = () => 'atelier-liquid-controls-v16';
+  mesh.material.customProgramCacheKey = () => 'atelier-label-optics-v17';
   mesh.material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
