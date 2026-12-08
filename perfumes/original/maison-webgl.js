@@ -138,7 +138,7 @@ let renderer, studioReflection, water, shelves;
 let width = 0, height = 0, previousTime = 0;
 let presented = false;
 let shot = null, lastProduct = 'gallery';
-const spinDuration = 2350;
+const spinDuration = 2150;
 const additiveBlending = 2; // Three.js AdditiveBlending, omitted from the local bundle exports.
 
 function contactTexture() {
@@ -331,7 +331,17 @@ async function loadBottle(product, loader) {
   bottle.traverse(mesh => {
     if (!mesh.isMesh) return;
     const material = mesh.material;
-    if (/eau de parfum/i.test(material.name)) {
+    // Rose Lune's entire cap assembly, including its crown and trim, is ruby red.
+    const capBounds=new Box3().setFromObject(mesh);
+    const capZone=capBounds.min.y>=bounds.min.y+(bounds.max.y-bounds.min.y)*.77;
+    if(product.key==='rose' && !/label|print|eau de parfum|atomizer tube/i.test(material.name) &&
+      (/cap|stopper|crown|finial/i.test(mesh.name+' '+material.name)||capZone)){
+      const ruby=material.clone();mesh.material=ruby;
+      ruby.color.set('#aa092b');ruby.metalness=.38;ruby.roughness=.21;
+      ruby.transmission=0;ruby.opacity=1;ruby.transparent=false;
+      ruby.attenuationColor=new Color('#b30b2d');ruby.clearcoat=.8;ruby.clearcoatRoughness=.08;
+      ruby.envMapIntensity=1.8;ruby.needsUpdate=true;
+    } else if (/eau de parfum/i.test(material.name)) {
       // The authored mesh defines the fill level and footprint. Its optical volume is evaluated in the glass pass.
       mesh.visible = false;
     } else if (/clear.*cap crystal/i.test(material.name)) {
@@ -444,17 +454,28 @@ function productFrame(p,aspect,focus=1){
   // Keep the frame within the original photo, including the two edge niches.
   const limitX=Math.max(0,halfH*aspect-radius*angle*aspect);
   const limitY=Math.max(0,halfH-radius*angle);
-  const x=MathUtils.clamp(p.x-(mobile?0:.19)*radius*angle*aspect,-limitX,limitX);
+  const x=MathUtils.clamp(p.x,-limitX,limitX);
   const y=MathUtils.clamp(p.y+nicheHeight*.49,-limitY,limitY);
   return viewAround({x,y,z:p.z},radius,0,0,focus);
 }
 function flyThrough(aspect,progress){
+  // One uniform sideways tracking shot. The focal length and camera distance
+  // stay fixed from the first to the last niche; no per-bottle push/pull.
   const wide=galleryFrame(aspect);
-  const shots=[wide,...products.map(p=>productFrame(p,aspect,.34)),wide];
-  const p=MathUtils.clamp(progress,0,1)*(shots.length-1);
-  const i=Math.min(shots.length-2,Math.floor(p));
-  const t=MathUtils.smoothstep(p-i,0,1);
-  return Object.fromEntries(Object.keys(wide).map(k=>[k,MathUtils.lerp(shots[i][k],shots[i+1][k],t)]));
+  const p=MathUtils.clamp(progress,0,1);
+  if(p<=0||p>=1)return wide;
+  const mobile=aspect<.9,halfH=(20-.52)*angle;
+  const radius=(20-.52)*(mobile?.48:.50);
+  const limitX=halfH*aspect-radius*angle*aspect;
+  const limitY=halfH-radius*angle;
+  const left=MathUtils.clamp(products[0].x,-limitX,limitX);
+  const right=MathUtils.clamp(products.at(-1).x,-limitX,limitX);
+  const y=MathUtils.clamp(products[2].y+halfH*(mobile?.16:.33),-limitY,limitY);
+  const pan=MathUtils.clamp((p-.12)/.76,0,1);
+  const tracking=viewAround({x:MathUtils.lerp(left,right,pan),y,z:.52},radius,0,0,.24);
+  // Only enter and exit the tracking shot once; no zoom oscillation between products.
+  const blend=p<.12?MathUtils.smoothstep(p,0,.12):p>.88?1-MathUtils.smoothstep(p,.88,1):1;
+  return Object.fromEntries(Object.keys(wide).map(k=>[k,MathUtils.lerp(wide[k],tracking[k],blend)]));
 }
 function frame(){
   const selected=products.find(p=>p.key===stage.dataset.state);
@@ -494,12 +515,13 @@ function updateHits(){
     worldPoint.copy(p.pivot.position).multiplyScalar(scale).add(p.group.position);
     projected.copy(worldPoint).project(camera);
     const dist=camera.position.distanceTo(worldPoint);
-    const hitW=Math.max(24,width*p.footprint.width*scale/(dist*angle*camera.aspect*2)*1.25);
-    const hitH=height*p.height*scale/(dist*angle*2)*1.15;
+    const hitW=Math.max(44,width*p.footprint.width*scale/(dist*angle*camera.aspect*2)*1.38);
+    const hitH=Math.max(44,height*p.height*scale/(dist*angle*2)*1.22);
     p.button.style.left=((projected.x+1)*50)+'%';
     p.button.style.top=((1-projected.y)*50)+'%';
     p.button.style.width=hitW+'px';p.button.style.height=hitH+'px';
     p.button.hidden=Math.abs(projected.x)>1.18||Math.abs(projected.y)>1.18||projected.z>1;
+    p.button.style.zIndex=String(100-Math.round(dist));
     if(stage.dataset.state===p.key){
       dragArea.style.setProperty('--drag-left',((projected.x+1)*50)+'%');
       dragArea.style.setProperty('--drag-top',((1-projected.y)*50)+'%');
@@ -550,13 +572,15 @@ function render(time) {
   lightingPointer.x = MathUtils.damp(lightingPointer.x, lightingPointer.targetX * reach, 3.8, dt);
   lightingPointer.y = MathUtils.damp(lightingPointer.y, lightingPointer.targetY * reach, 3.8, dt);
   const selectedProduct=products.find(product=>current===product.key);
+  const tracking=current==='gallery'&&scrollProgress>.015&&scrollProgress<.985;
+  if(farKey){const drift=Math.sin(seconds*.60)*.28;farKey.target.position.x=(selectedProduct?.x??(tracking?shot.aimX:products[2].x))+lightingPointer.x*.65+drift;farKey.target.position.y=(selectedProduct?.y??0)+1.2+lightingPointer.y*.35;}
   const inspection=shelves?.userData.inspection;
   if(inspection){
     const scale=selectedProduct?.group?.scale.x||1;
-    inspection.intensity=selectedProduct?MathUtils.clamp(shot.focus,0,1)*116*whiteShelfGain*(lighting.selection/100)*scale*scale:0;
+    inspection.intensity=selectedProduct?MathUtils.clamp(shot.focus,0,1)*155*whiteShelfGain*(lighting.selection/100)*scale*scale:0;
     inspection.userData.selected=selectedProduct?.key??null;
     if(selectedProduct){
-      inspection.position.set(selectedProduct.x+1.30*scale,selectedProduct.y+(selectedProduct.height+1.2)*scale,selectedProduct.z+1.85*scale);
+      inspection.position.set(selectedProduct.x+(1.30+Math.sin(seconds*.8)*.45+lightingPointer.x*.40)*scale,selectedProduct.y+(selectedProduct.height+1.2)*scale,selectedProduct.z+1.85*scale);
       inspection.target.position.set(selectedProduct.x+lightingPointer.x*.18*scale,
         selectedProduct.y+selectedProduct.height*.94*scale,selectedProduct.z+(-.06+lightingPointer.y*.14)*scale);
     }
@@ -585,7 +609,7 @@ function render(time) {
     product.fluidMotion.y=MathUtils.damp(product.fluidMotion.y,reach*foreAft,5,dt);
     product.fluidMotion.z=seconds;
     product.lastTurn=turn;product.lastPitch=pitch;
-    const glint = Math.sin(turn * 2 + pitch + lightingPointer.x * .38);
+    const glint = Math.sin(turn * 2 + pitch + lightingPointer.x * .38+seconds*.85);
     product.fluidLight.value = .72 + emphasis * (1.16 + .32 * glint);
     product.shadow.position.x = orbitX + lightingPointer.x * -.06;
     product.shadow.position.z = orbitZ + .06;
@@ -593,15 +617,16 @@ function render(time) {
     product.shadow.scale.set(product.shape[0] * contactScale, product.shape[1] * contactScale, 1);
     product.shadow.material.opacity = Math.max(0,.85 - orbitY * 1.05);
     product.platformContact.scale.x=.8+.2*Math.abs(Math.cos(turn));
-    product.platformContact.material.opacity=Math.max(0,.75-orbitY*1.2);
+    product.platformContact.material.opacity=Math.max(0,.82-orbitY*1.2);
+    product.platformContact.position.x=-lightingPointer.x*.11-Math.sin(turn)*.045;
     const otherFocus = current !== 'gallery' && !selected ? shot.focus : 0;
     const secondary = 1 - otherFocus * .81;
     const niche = shelves?.userData.lights.get(product.key);
     if (niche) {
       const scale=product.group.scale.x,tune=nicheTuning[product.key];
       const gain=scale*scale;
-      niche.overhead.intensity=(210+emphasis*(170+22*glint))*secondary*whiteShelfGain*(lighting.shelf/100)*gain*tune.white;
-      niche.spill.intensity=(22+emphasis*(24+10*glint))*secondary*colourBounceGain*gain*tune.bounce;
+      niche.overhead.intensity=(210+emphasis*(190+40*glint))*secondary*whiteShelfGain*(lighting.shelf/100)*gain*tune.white;
+      niche.spill.intensity=(25+emphasis*(35+15*glint))*secondary*colourBounceGain*gain*tune.bounce;
       niche.overhead.target.position.x=product.x+lightingPointer.x*.30*scale;
       const drop=niche.overhead.position.y-niche.overhead.target.position.y;
       const tilt=Math.atan2(-.65*scale,drop)+MathUtils.degToRad(lighting.aim);
@@ -799,7 +824,7 @@ async function start() {
     stage.addEventListener('pointerup', releaseLighting);
     stage.addEventListener('pointerleave', centerLighting);
     stage.addEventListener('pointercancel', centerLighting);
-    window.Perfume3D = {spin, setProgress(value){scrollProgress=MathUtils.clamp(Number(value)||0,0,1);}, setLighting(values){
+    window.Perfume3D = {spin, resetView(){scrollProgress=0;}, setProgress(value){scrollProgress=MathUtils.clamp(Number(value)||0,0,1);}, setLighting(values){
       const moved=lighting.distance!==values.distance;
       Object.assign(lighting,values);
       key.intensity=1500*lighting.key/100;
