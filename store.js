@@ -1,4 +1,4 @@
-import {createShowroom} from './showroom.js?v=maison9';
+import {createShowroom} from './showroom.js?v=maison10';
 
 const $=id=>document.getElementById(id);
 const show=(id,visible)=>{$(id).hidden=!visible;};
@@ -88,12 +88,12 @@ function readScroll(){
   if(state.selected&&(Math.round(value)!==CATALOGUE.indexOf(state.selected)||scrollY>start+distance+12||scrollY<start-12))closeProduct(false);
   if(!state.selected){state.rail=value;syncRail();}
 }
-function pulse(kind){playTone(kind);state.pulseKind=kind;state.pulse++;$('stage').classList.remove('react');void $('stage').offsetWidth;$('stage').classList.add('react');}
+function pulse(kind,p=state.selected||CATALOGUE[Math.round(state.rail)]){playTone(kind,p);state.pulseId=p.id;state.pulseKind=kind;state.pulse++;$('stage').classList.remove('react');void $('stage').offsetWidth;$('stage').classList.add('react');}
 resizeJourney();window.addEventListener('resize',()=>{resizeJourney();readScroll();},{passive:true});
 window.addEventListener('scroll',readScroll,{passive:true});
 window.addEventListener('wheel',e=>{if(!e.shiftKey&&Math.abs(e.deltaY)>=Math.abs(e.deltaX))scrollTarget=null;},{passive:true});
 
-function toggleProduct(p){if(state.selected===p)closeProduct(false);else openProduct(p,{focus:false,smooth:true});}
+function toggleProduct(p){if(state.selected===p)closeProduct(false,true);else openProduct(p,{focus:false,smooth:true});}
 function openProduct(p,{focus=true,smooth=false}={}){
   for(const id of ['catalogue','bag'])if($(id).open)$(id).close();
   cancelAnimationFrame(release);ensureScene();Object.assign(state,{rail:CATALOGUE.indexOf(p),selected:p,rotation:0,tilt:0,mode:'model'});size=null;quantity=1;
@@ -104,8 +104,8 @@ function openProduct(p,{focus=true,smooth=false}={}){
   $('sizeHint').textContent='Select a size';$('add').disabled=true;$('add').innerHTML='Add to bag <span>↗︎</span>';
   sync();navigate(CATALOGUE.indexOf(p),!smooth);pulse('select');announce(title(p)+' selected. Choose a size.');if(focus)$('closeDetail').focus({preventScroll:true});
 }
-function closeProduct(restoreFocus=true){
-  const p=state.selected;if(!p)return;state.selected=null;state.mode='model';state.rotation=state.tilt=0;sync();
+function closeProduct(restoreFocus=true,animate=restoreFocus){
+  const p=state.selected;if(!p)return;if(animate)pulse('close',p);state.selected=null;state.mode='model';state.rotation=state.tilt=0;sync();
   const target=scene&&!state.contextLost?spots[CATALOGUE.indexOf(p)]:$('fallbackItems').querySelector('[data-product="'+p.id+'"]');if(restoreFocus)target?.focus({preventScroll:true});announce('Returned to the rail.');
 }
 function renderBag(){
@@ -127,7 +127,7 @@ for(const id of ['catalogueItems','fallbackItems']){
 document.querySelectorAll('[data-open]').forEach(button=>button.onclick=()=>openProduct(product(button.dataset.open)));
 for(const link of document.querySelectorAll('a[href="#showroom"],.mast a[href="#top"]'))link.addEventListener('click',e=>{e.preventDefault();if(state.selected)closeProduct(false);navigate(0);});
 $('enter').onclick=e=>{e.preventDefault();if(state.selected)closeProduct(false);navigate(0);};
-$('closeDetail').onclick=closeProduct;
+$('closeDetail').onclick=()=>closeProduct(true,true);
 
 $('sizes').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;size=b.dataset.size;
@@ -188,7 +188,7 @@ function releaseDrag(e){
 }
 window.addEventListener('pointerup',releaseDrag);window.addEventListener('pointercancel',releaseDrag);
 $('scene').addEventListener('click',e=>{
-  if(performance.now()>ignoreClickUntil&&state.selected)closeProduct(false);
+  if(performance.now()>ignoreClickUntil&&state.selected)closeProduct(false,true);
 });
 $('stage').addEventListener('wheel',e=>{
   if(!e.target.closest('#scene,.hotspot')||!scene)return;
