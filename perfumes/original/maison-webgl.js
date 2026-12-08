@@ -1,5 +1,5 @@
 import {makeWater} from './water.js?v=white-studio-1';
-import {addLiquidRefraction, bindLiquidCamera} from './glass-volume.js?v=clear-shell-5';
+import {addLiquidRefraction, bindLiquidCamera} from './glass-volume.js?v=dense-liquid-11';
 import {
   ACESFilmicToneMapping, AmbientLight, Box3, BoxGeometry, CanvasTexture, Color, DoubleSide, GLTFLoader,
   Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera,
@@ -20,7 +20,7 @@ const BAY = {width:2.40, height:5.80, columns:5, step:2.96};
 const entries = [
   {key:'galet', file:'galet-crystal.glb', height:2.58,
     tone:'#21db75', glass:'#d8f8e1', absorption:'#56ba78', liquid:'#079c41', distance:1.18, thickness:.012, rest:-.10, shape:[1.1,.95,2.0]},
-  {key:'rose', file:'rose-lune-smoked.glb', height:2.57,
+  {key:'rose', file:'rose-lune-ruby.glb', height:2.57,
     tone:'#ff408c', glass:'#ffe0ed', absorption:'#d45b8a', liquid:'#c91862', distance:1.16, thickness:.016, rest:.08, shape:[1.02,.89,2.65]},
   {key:'iris', file:'iris.glb', height:2.95,
     tone:'#ac76ff', glass:'#efe4ff', absorption:'#9962ce', liquid:'#813eca', distance:1.2, thickness:.035, rest:.05, shape:[.89,.86,2.1]},
@@ -42,7 +42,7 @@ const desktopShelf=[.623,.624,.624,.625,.626];
 const mobileShelf=[.641,.641,.641,.641,.641];
 const nicheTuning={galet:{white:1.02,bounce:.92},rose:{white:1.00,bounce:.88},iris:{white:1.07,bounce:.94},terre:{white:.96,bounce:.82},nacre:{white:.91,bounce:.78}};
 const roomPhoto=document.querySelector('#roomPhoto'), architecture=document.querySelector('.architecture');
-let farKey=null;
+let farKey=null,mobileLightScale=1;
 // The two supplied photographs form the actual Three.js room surface.
 // A non-depth-writing photographic plane is registered to the bottle shelf plane,
 // so its perspective follows the very same camera and it appears in glass transmission.
@@ -86,8 +86,11 @@ function positionFarKey(){
   if(!farKey)return;
   const center=products.reduce((a,p)=>a+p.x,0)/products.length;
   const distance=lighting.distance/100;
-  farKey.position.set(center-16*distance,2+11.5*distance,.9+5.6*distance);
-  farKey.target.position.set(center,2,.9);
+  const k=isMobileRoom()?mobileLightScale:1;
+  const baseY=isMobileRoom()?products[2].y:0;
+  farKey.position.set(center-16*distance*k,baseY+(2+11.5*distance)*k,.52+(.38+5.6*distance)*k);
+  farKey.target.position.set(center,baseY+2*k,.52+.38*k);
+  farKey.intensity=1500*lighting.key/100*k*k;
   farKey.shadow.camera.far=46*Math.max(1,distance);
   farKey.shadow.camera.updateProjectionMatrix();
   renderer.shadowMap.needsUpdate=true;
@@ -106,6 +109,7 @@ function placeProducts(){
     const usableHeight=(shelvesY[i]-top)*(mobile?.88:.86);
     return Math.min(usableHeight*halfH*2/p.height,slotWidth*.88*halfW*2/p.footprint.width);
   })):1;
+  if(ready){const desktopReference=Math.min(...products.map((p,i)=>Math.min((desktopShelf[i]-desktopTop[i])*.86*halfH*2/p.height,desktopSlotsWidth[i]*.88*halfH*(16/9)*2/p.footprint.width)));mobileLightScale=commonScale/Math.max(.001,desktopReference);}
   products.forEach((p,i)=>{
     p.x=(slots[i]*2-1)*halfW;
     p.y=(1-shelvesY[i]*2)*halfH;
@@ -118,6 +122,7 @@ function placeProducts(){
     }
     const l=shelves?.userData.lights.get(p.key);
     positionNicheLights(p,l);
+    if(l?.wallSpill){const nicheWidth=(mobile?mobileSlotsWidth:desktopSlotsWidth)[i]*halfW*2;const nicheHeight=(shelvesY[i]-(mobile?.486:desktopTop[i]))*halfH*2;for(const [j,patch] of l.wallSpill.entries()){const dir=j===0?-1:1;patch.position.set(p.x+dir*nicheWidth*.34,p.y+nicheHeight*.30,.521);patch.scale.set(nicheWidth*.28,nicheHeight*.55,1);}}
   });
   positionFarKey();
 }
@@ -254,8 +259,12 @@ const satinMap = satinBump();
 
 // Cleft stone lies inside precisely cut recesses. World-space UVs continue over
 // adjacent architectural pieces and the displacement fades out at their edges.
+function sideSpillTexture(){
+  const c=document.createElement('canvas');c.width=128;c.height=256;const ctx=c.getContext('2d');ctx.scale(1,2);
+  const g=ctx.createRadialGradient(64,64,1,64,64,63);g.addColorStop(0,'rgba(255,255,255,.92)');g.addColorStop(.28,'rgba(255,255,255,.58)');g.addColorStop(.66,'rgba(255,255,255,.17)');g.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=g;ctx.fillRect(0,0,128,128);return new CanvasTexture(c);
+}
 function createWall(){
-  const wall=new Group(),bayLights=new Map();
+  const wall=new Group(),bayLights=new Map(),sideMap=sideSpillTexture();
   const inspection=addSpot(wall,{color:'#fff8ef',intensity:0,position:[0,0,.50],look:[0,0,-1.28],spread:.69});
   inspection.penumbra=.94;
   wall.userData.inspection=inspection;
@@ -264,7 +273,9 @@ function createWall(){
     overhead.penumbra=1;overhead.distance=9;
     const spill=addSpot(wall,{color:p.tone,intensity:8,position:[p.x,p.y+p.height*.40,-.24],look:[p.x,p.y+p.height*.45,-2.10],spread:1.08});
     spill.distance=4;spill.penumbra=.95;
-    bayLights.set(p.key,{overhead,spill});
+    // The photographic wall is unlit. Render feathered colored light directly on its surface.
+    const wallSpill=[-1,1].map(()=>{const patch=new Mesh(new PlaneGeometry(1,1),new MeshBasicMaterial({map:sideMap,color:p.tone,transparent:true,opacity:.35,depthWrite:false,depthTest:false,blending:2,toneMapped:false}));patch.renderOrder=-50;wall.add(patch);return patch;});
+    bayLights.set(p.key,{overhead,spill,wallSpill});
   }
   wall.userData.lights=bayLights;scene.add(wall);return wall;
 }
@@ -331,18 +342,14 @@ async function loadBottle(product, loader) {
   bottle.traverse(mesh => {
     if (!mesh.isMesh) return;
     const material = mesh.material;
-    // Rose Lune's entire cap assembly, including its crown and trim, is ruby red.
-    const capBounds=new Box3().setFromObject(mesh);
-    const capZone=capBounds.min.y>=bounds.min.y+(bounds.max.y-bounds.min.y)*.73;
-    if(product.key==='rose' && !/label|print|eau de parfum|atomizer tube/i.test(material.name) &&
-      (/cap|stopper|crown|finial|collar|lacquer|pearl|flute|closure/i.test(mesh.name+' '+material.name)||capZone)){
-      const ruby=material.clone();mesh.material=ruby;
-      ruby.color.set('#c50930');ruby.metalness=.10;ruby.roughness=.19;
-      ruby.map=null;ruby.metalnessMap=null;ruby.roughnessMap=null;ruby.alphaMap=null;ruby.vertexColors=false;
-      if(ruby.emissive){ruby.emissive.set('#720015');ruby.emissiveIntensity=.08;}
-      ruby.transmission=0;ruby.transmissionMap=null;ruby.opacity=1;ruby.transparent=false;ruby.alphaTest=0;ruby.depthWrite=true;
-      ruby.attenuationColor=new Color('#c50930');ruby.clearcoat=.95;ruby.clearcoatRoughness=.05;
-      ruby.envMapIntensity=1.8;ruby.needsUpdate=true;
+    // The GLB now has its own separately indexed, opaque ruby cap primitives.
+    if(product.key==='rose' && /Ruby red cap/i.test(material.name)){
+      material.color.set('#d10a2c');material.metalness=.04;material.roughness=.24;
+      material.transmission=0;material.opacity=1;material.transparent=false;material.depthWrite=true;
+      material.clearcoat=.26;material.clearcoatRoughness=.14;material.envMapIntensity=.85;
+      if(material.specularColor)material.specularColor.set('#ff5361');
+      if(material.emissive){material.emissive.set('#940014');material.emissiveIntensity=.12;}
+      material.needsUpdate=true;
     } else if (/eau de parfum/i.test(material.name)) {
       // The authored mesh defines the fill level and footprint. Its optical volume is evaluated in the glass pass.
       mesh.visible = false;
@@ -452,7 +459,7 @@ function productFrame(p,aspect,focus=1){
   const nicheHeight=2*halfH*((mobile?mobileShelf:desktopShelf)[i]-(mobile?.486:desktopTop[i]));
   const nicheWidth=2*halfH*aspect*(mobile?mobileSlotsWidth:desktopSlotsWidth)[i];
   // Frame the entire photographed recess, including the gold plinth and arch.
-  const radius=Math.max(nicheHeight/(2*angle*.70),nicheWidth/(2*angle*aspect*(mobile?.80:.55)),p.height*scale/(2*angle*.42),.8)*.90;
+  const radius=Math.max(nicheHeight/(2*angle*.70),nicheWidth/(2*angle*aspect*(mobile?.80:.55)),p.height*scale/(2*angle*.42),.8)*.99;
   // Keep the frame within the original photo, including the two edge niches.
   const limitX=Math.max(0,halfH*aspect-radius*angle*aspect);
   const limitY=Math.max(0,halfH-radius*angle);
@@ -467,7 +474,7 @@ function flyThrough(aspect,progress){
   const p=MathUtils.clamp(progress,0,1);
   if(p<=0||p>=1)return wide;
   const mobile=isMobileRoom(),halfH=(20-.52)*angle;
-  const radius=(20-.52)*(mobile?.48:.50);
+  const radius=(20-.52)*(mobile?.48:.50)*.90;
   const limitX=halfH*aspect-radius*angle*aspect;
   const limitY=halfH-radius*angle;
   const left=MathUtils.clamp(products[0].x,-limitX,limitX);
@@ -507,9 +514,9 @@ function resize(){
   width=w;height=h;
   camera.aspect=w/h;camera.updateProjectionMatrix();placeProducts();sizeRoomSurface();
   shot=null;transition=null;
-  const budget=isMobileRoom()?850000:1700000;
+  const budget=isMobileRoom()?720000:1700000;
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,isMobileRoom()?1.35:1.75,Math.sqrt(budget/(w*h))));
-  renderer.transmissionResolutionScale=isMobileRoom()?.55:.72;
+  renderer.transmissionResolutionScale=isMobileRoom()?.50:.72;
   renderer.setSize(w,h,false);
 }
 function updateHits(){
@@ -552,8 +559,8 @@ function render(time) {
     lastProduct = current;
   }
   // A short time-based filter smooths uneven touch/scroll events without a long camera lag.
-  scrollProgress=reducedMotion.matches?targetScrollProgress:MathUtils.damp(scrollProgress,targetScrollProgress,22,dt);
-  if(Math.abs(scrollProgress-targetScrollProgress)<.0008)scrollProgress=targetScrollProgress;
+  scrollProgress=reducedMotion.matches?targetScrollProgress:MathUtils.damp(scrollProgress,targetScrollProgress,14,dt);
+  if(Math.abs(scrollProgress-targetScrollProgress)<.00025)scrollProgress=targetScrollProgress;
   const next = frame();
   shot ??= {...next};
   if(transition){
@@ -584,7 +591,7 @@ function render(time) {
   lightingPointer.y = MathUtils.damp(lightingPointer.y, lightingPointer.targetY * reach, 3.8, dt);
   const selectedProduct=products.find(product=>current===product.key);
   const tracking=current==='gallery'&&scrollProgress>.015&&scrollProgress<.985;
-  if(farKey){const drift=Math.sin(seconds*.60)*.28;farKey.target.position.x=(selectedProduct?.x??(tracking?shot.aimX:products[2].x))+lightingPointer.x*.65+drift;farKey.target.position.y=(selectedProduct?.y??0)+1.2+lightingPointer.y*.35;}
+  if(farKey){const k=isMobileRoom()?mobileLightScale:1;const drift=Math.sin(seconds*.60)*.28*k;farKey.target.position.x=(selectedProduct?.x??(tracking?shot.aimX:products[2].x))+lightingPointer.x*.65*k+drift;farKey.target.position.y=(selectedProduct?.y??(isMobileRoom()?products[2].y:0))+(1.2+lightingPointer.y*.35)*k;}
   const inspection=shelves?.userData.inspection;
   if(inspection){
     const scale=selectedProduct?.group?.scale.x||1;
@@ -645,6 +652,11 @@ function render(time) {
       niche.spill.position.x=product.x+(-.62+Math.sin(turn)*.38+lightingPointer.x*.25)*scale;
       niche.spill.target.position.x=product.x+(Math.sin(turn)*.12+lightingPointer.x*.10)*scale;
       niche.spill.target.position.y=product.y+(product.height*.42+lightingPointer.y*.12)*scale;
+      for(const [side,patch] of niche.wallSpill.entries()){
+        const dir=side===0?-1:1;
+        patch.material.opacity=Math.min(.70,(.36+emphasis*.22+dir*.07*glint)*secondary*(lighting.shelf/129));
+        patch.visible=Boolean(roomSurface)&&(current==='gallery'||selected||Boolean(transition));
+      }
     }
 
     product.refraction.rotation.z = turn * .91;
@@ -793,7 +805,7 @@ async function start() {
     renderer.debug.onShaderError = () => { throw new Error('The 3D material could not compile.'); };
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = .98;
-    renderer.transmissionResolutionScale = isMobileRoom() ? .55 : .72;
+    renderer.transmissionResolutionScale = isMobileRoom() ? .50 : .72;
     const studio = new Scene();
     studio.background=new Color(.075,.070,.083);
     reflectionPanels(studio);
@@ -838,10 +850,8 @@ async function start() {
     window.Perfume3D = {spin, resetView(){scrollProgress=0;targetScrollProgress=0;}, setVisible(value){roomVisible=Boolean(value);}, setProgress(value){targetScrollProgress=MathUtils.clamp(Number(value)||0,0,1);}, setLighting(values){
       const moved=lighting.distance!==values.distance;
       Object.assign(lighting,values);
-      key.intensity=1500*lighting.key/100;
-      if(moved){
-        positionFarKey();
-      }
+      key.intensity=1500*lighting.key/100*(isMobileRoom()?mobileLightScale*mobileLightScale:1);
+      if(moved){positionFarKey();}
     }};
     renderer.setAnimationLoop(time => {
       try {
