@@ -16,7 +16,7 @@ const profiles = {
 };
 const GARMENT_SCALE=.85;
 const ratio = {veil:931/1283, exodus:1108/1291, zion:1156/1303, genesis:1083/1358, ascend:874/1400, light:1093/1284, eden:1128/1270, remnant:904/1400, pilgrim:578/1400, covenant:1048/1393};
-const spacing = 1.18;
+const spacing = 1.70;
 // Upper silhouette sampled from the alpha channel of each studio cutout.
 const shoulders={
   veil:[0.14,0.123,0.093,0.07,0.067,0.07,0.093,0.123,0.141],
@@ -134,7 +134,7 @@ export function createShowroom(canvas,state,spots,onError) {
       float alpha=max(edge-inside,0.)*.92+max(halo-edge,0.)*.32;
       vec2 p=(vUv-origin)/pixel;float angle=fract(atan(p.x,p.y)/6.2831853+1.0);
       float drawn=trace>=.999?1.:1.-smoothstep(trace-.025,trace,angle);
-      float tip=trace<.999?exp(-pow((angle-trace)/.019,2.0))*.35:0.;
+      float delta=(angle-trace)/.019;float tip=trace<.999?exp(-delta*delta)*.35:0.;
       gl_FragColor=vec4(mix(tint,vec3(1.),tip),alpha*amount*drawn);
     }`});
   const outlineQuad=new T.Mesh(new T.PlaneGeometry(2,2),outlineMaterial);outlineQuad.frustumCulled=false;outlineScene.add(outlineQuad);
@@ -195,23 +195,23 @@ export function createShowroom(canvas,state,spots,onError) {
     wall.position.y=receiverY+7;
     for(const s of slots){
       const offset=s.index-center, active=s.p===focus;
-      const front=s.p===picked?1:0;
+      const front=active?1:0;
       s.front=ease(s.front||0,front,blend);
-      const direction=offset<-.04?-1:offset>.04?1:1;
-      const angle=direction*(.28+Math.min(1,Math.abs(offset))*.26)*(1-s.front);
-      s.root.rotation.y=angle;
+      const direction=offset<0?-1:1;
+      const angle=direction*(Math.PI/9)*(1-s.front);
+      s.root.rotation.y=ease(s.root.rotation.y,angle,blend);
       const reacting=s.p.id===pulseId?1:0;
-      s.garment.rotation.y=-angle*s.front+wiggle*.24*reacting;
+      s.garment.rotation.y=-s.root.rotation.y*s.front+wiggle*.24*reacting;
       s.garment.rotation.z=wiggle*.085*reacting;
       s.root.position.z=-.12;
-      s.garment.position.set(wiggle*.045*reacting,.025*sway*reacting+.035*Math.abs(wiggle)*reacting,-.08*Math.min(4,Math.abs(offset))+.68*s.front+.12*s.pull);
+      s.garment.position.set(wiggle*.045*reacting,.025*sway*reacting+.035*Math.abs(wiggle)*reacting,-.06*Math.min(4,Math.abs(offset))+.14*s.front+.44*s.pull);
       s.support.position.z=0;
-      for(const m of s.fabric.children){m.renderOrder=s.p===picked?20:10-Math.round(Math.abs(offset));m.material.depthTest=true;}
+      for(const m of s.fabric.children){m.renderOrder=active?20:10-Math.round(Math.abs(offset));m.material.depthTest=true;}
       const strength=reacting?1.3:active?.20:.015;
       s.fabric.rotation.set(state.tilt*.16*s.pull,state.rotation*.21*s.pull,sway*.065*strength+wiggle*.065*reacting);
       for(const m of s.fabric.children){m.morphTargetInfluences[0]=clamp(sway*profiles[s.p.id][2]*strength,-.85,.85);m.morphTargetInfluences[1]=clamp((fold+sway*.22)*profiles[s.p.id][2]*strength,-.85,.85);}
       const pos=projected.set(s.index*spacing,pivotY-s.height/2,s.root.position.z+s.garment.position.z).project(camera);
-      const px=(pos.x*.5+.5)*w,py=(.5-pos.y*.5)*h,pw=s.width*Math.cos(angle)/vw*w,ph=s.height/zoom*h;
+      const px=(pos.x*.5+.5)*w,py=(.5-pos.y*.5)*h,pw=s.width*Math.cos(s.root.rotation.y)/vw*w,ph=s.height/zoom*h;
       const btn=spots[s.index];btn.style.left=px+'px';btn.style.top=py+'px';btn.style.width=Math.max(42,pw)+'px';btn.style.height=Math.max(44,ph)+'px';btn.style.zIndex=String(active?100:20-Math.round(Math.abs(offset)));
       btn.style.visibility=px+pw/2>0&&px-pw/2<w?'visible':'hidden';
     }
