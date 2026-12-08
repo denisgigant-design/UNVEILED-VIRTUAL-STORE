@@ -35,18 +35,14 @@ void refractThroughLiquid(inout vec3 diffuseLight) {
   if (abs(vertical) < 0.0001 && crossPlane < 0.0) wetEnd = wetStart;
   float distanceThroughLiquid = max(0.0, wetEnd - wetStart) / height;
 
-  // Only the ray segment below the moving liquid level is tinted.
-  vec3 dye = fluidColor / max(max(fluidColor.r,fluidColor.g),max(fluidColor.b,0.001));
-  vec3 absorption = exp(-max(vec3(0.065), vec3(1.0) - dye)
-    * (distanceThroughLiquid * 8.5));
-  // A denser liquid volume scatters colored light rather than exposing the
-  // gold wall through the entire bottle. Dry glass above the meniscus is unchanged.
-  float wet = 1.0 - exp(-distanceThroughLiquid * 8.0);
+  vec3 absorption = exp(-max(vec3(0.10), vec3(1.0) - fluidColor)
+    * (distanceThroughLiquid * 2.05));
+  float wet = 1.0 - exp(-distanceThroughLiquid * 2.2);
   float deviation = abs(entry.y - level - dot(slope, entry.xz - center.xz));
   float meniscus = 1.0 - smoothstep(height * 0.005, height * 0.012, deviation);
-  vec3 coloredVolume = dye * (0.18 + 0.12 * clamp(fluidLight,0.0,2.4));
-  diffuseLight = mix(diffuseLight * absorption, coloredVolume, wet * 0.78)
-    + mix(vec3(0.92), fluidColor, 0.22) * meniscus * fluidLight * 0.016;
+  diffuseLight = diffuseLight * absorption
+    + fluidColor * wet * fluidLight * 0.083
+    + mix(vec3(0.92), fluidColor, 0.22) * meniscus * fluidLight * 0.012;
 }
 `;
 
@@ -63,7 +59,7 @@ export function addLiquidRefraction(mesh, bounds, product, fillHeight) {
   };
   mesh.userData.hasLiquidRefraction = true;
   mesh.material.userData.liquidView = uniforms.bottleEye.value;
-  mesh.material.customProgramCacheKey = () => 'atelier-dense-liquid-v4';
+  mesh.material.customProgramCacheKey = () => 'atelier-glass-volume-v2';
   mesh.material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
