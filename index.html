@@ -1,11 +1,59 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101318"><title>UNVEILED — Virtual Store / 01</title><link rel="stylesheet" href="style.css?v=photo7"></head><body>
-<main id="store"><canvas id="scene" aria-label="Interactive three-dimensional clothing showroom"></canvas><div class="vignette"></div><header><a class="brand" href="#" id="home"><span class="mark"><i></i><i></i><i></i></span><span>UNVEILED<small>MAISON / MMXXVI</small></span></a><div class="header-center"><span class="dot"></span> PRIVATE SHOWROOM <span class="muted">/ 001</span></div><div class="header-actions"><button id="listBtn" class="quiet">INDEX <span>↗</span></button><button id="bagBtn" class="bag-button" aria-label="Open bag"><svg width="17" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 8h16l1 14H3L4 8Z M8 8V5a4 4 0 0 1 8 0v3"/></svg> BAG <b id="count">00</b></button></div></header>
-<section id="entry" class="entry"><div class="eyebrow"><span></span> COLLECTION 001 — THE ART OF DRESSING</div><h1>Quietly <br><em>extraordinary.</em></h1><p>Ten considered pieces. A private invitation to discover.</p><button id="enter" class="primary">ENTER SHOWROOM <span>→</span></button></section>
-<section id="wallUI" class="wall-ui hidden"><div class="eyebrow"><span></span> <b id="wallNum">01</b> / SHOWROOM</div><h2 id="wallTitle">OUTERWEAR</h2><p id="wallDesc">Five layers designed for the elements.</p></section>
-<button id="heroProduct" class="hero-product" aria-label="Inspect featured ZION wool shacket"><img src="./maison-zion.webp" alt="ZION wool shacket"><span class="hero-caption"><b>ZION</b><span>FEATURED SILHOUETTE</span><i>↗︎</i></span></button><div id="hotspots"></div><div id="railHint" class="rail-hint hidden"><button id="railPrev" aria-label="Previous garment">←</button> SCROLL TO DISCOVER <button id="railNext" aria-label="Next garment">→</button></div>
-<div id="detail" class="detail hidden" role="dialog" aria-label="Product details"><div class="detail-top"><button id="closeDetail" class="close" aria-label="Close product">×</button><div class="eyebrow"><span></span> <b id="sku"></b> / COLLECTION 001</div><div class="detail-type" id="detailType"></div><h2 id="productName"></h2><div class="price" id="price"></div><p id="description"></p></div><div class="detail-bottom" id="detailBottom"><div class="swatch-row"><i id="swatch"></i><span>SELECTED COLOUR</span></div><div class="field-label">SIZE <span id="sizeHint">SELECT SIZE</span></div><div class="sizes" id="sizes"></div><div class="field-label">QUANTITY</div><div class="purchase"><div class="qty"><button id="minus" aria-label="Decrease quantity">−</button><span id="qty">1</span><button id="plus" aria-label="Increase quantity">+</button></div><button id="add" class="primary" disabled>ADD TO BAG <span>↗</span></button></div><div class="detail-foot">DRAG TO LIFT · RELEASE TO FLOAT</div></div></div>
-<div id="studioView" class="studio-view hidden"><img id="studioPhoto" alt=""></div><div id="viewModes" class="view-modes hidden" aria-label="Product views"><button data-mode="model">Live fabric</button><button data-mode="front">Studio photo</button></div><div id="focusTag" class="focus-tag hidden"><span class="dot"></span> GARMENT VIEW <b> / LIVE FABRIC</b></div>
-<footer><div class="room-status"><span class="dot"></span><span id="roomStatus">ENTRANCE</span><span class="muted"> / LIVE SPACE</span></div><nav id="nav" aria-label="Showroom walls"><button data-wall="-1" class="active" title="Entrance">00 <span>ENTRY</span></button><button data-wall="0">01 <span>ATELIER</span></button><button data-wall="1">02 <span>ESSENTIALS</span></button></nav><button id="atelierBtn" class="quiet">MAISON ↗</button><button id="motion" class="quiet motion" aria-pressed="false">MOTION <span>ON</span></button></footer>
-<aside id="bag" class="drawer hidden" role="dialog" aria-label="Shopping bag"><div class="drawer-head"><div><div class="eyebrow"><span></span> YOUR SELECTION</div><h2>THE BAG <span id="bagTotalCount">00</span></h2></div><button class="close" id="closeBag" aria-label="Close bag">×</button></div><div id="bagItems"></div><div class="drawer-end"><div><span>SUBTOTAL</span><b id="subtotal">€0</b></div><button id="checkout" class="primary">CHECKOUT <span>↗</span></button><p>Demo store · No payment is collected.</p></div></aside>
-<aside id="catalogue" class="drawer catalogue hidden" aria-label="Product index"><div class="drawer-head"><div><div class="eyebrow"><span></span> COLLECTION 001</div><h2>ALL GARMENTS</h2></div><button class="close" id="closeList" aria-label="Close catalogue">×</button></div><div id="catalogueItems"></div></aside>
-<section id="atelier" class="atelier hidden" aria-label="The maison"><button id="atelierClose" class="close" aria-label="Return to showroom">×</button><div class="atelier-copy"><div class="eyebrow"><span></span> UNVEILED / THE MAISON</div><h2>Considered.<br><em>Never ordinary.</em></h2><p>A study in proportion, texture and presence. Discover a collection shaped by understated elegance.</p><div class="atelier-grid"><article><small>01 / FORM</small><h3>Silhouette</h3><p>Clean lines, balanced proportions.</p></article><article><small>02 / FEEL</small><h3>Texture</h3><p>Discover the character of each surface.</p></article><article><small>03 / INTENT</small><h3>Detail</h3><p>Less noise. More distinction.</p></article></div></div></section><div id="toast" role="status" class="toast hidden"></div><div id="fallback" class="fallback hidden"><h2>THE COLLECTION</h2><p>Choose a garment to see its studio photographs and sizes.</p><div id="fallbackItems"></div></div></main><script src="catalogue.js?v=photo7"></script><script type="module" src="store.js?v=photo7"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f3ea">
+  <meta name="description" content="Explore ten UNVEILED silhouettes in two interactive dressing rooms.">
+  <title>UNVEILED Maison — The Dressing Rooms</title>
+  <link rel="icon" href="brand/sigil.svg" type="image/svg+xml">
+  <link rel="preload" href="brand/italiana.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="style.css?v=rooms1">
+</head>
+<body>
+<main id="store" class="entrance" data-room="atelier">
+  <header class="mast">
+    <a class="brand" id="home" href="#entry" aria-label="Unveiled Maison home"><img class="sigil" src="brand/sigil.svg" alt=""><img class="wordmark" src="brand/wordmark.svg" alt="Unveiled"></a>
+    <div class="mast-center">Maison de confection</div>
+    <div class="mast-tools"><button id="listBtn">Garment index</button><button id="bagBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l1 13H4L5 8Zm3 0V6a4 4 0 0 1 8 0v2"/></svg> Bag <span id="count">00</span></button></div>
+  </header>
+  <div class="experience">
+    <section id="entry" class="entry">
+      <div class="issue">UNVEILED MAISON <span></span> COLLECTION I</div>
+      <div class="entry-title"><p class="pretitle">The virtual showroom</p><h1>The Dressing<br><i>Rooms</i><span>.</span></h1>
+      <p class="intro">Ten silhouettes, from satin-lapel tailoring to soft cable knits. Step inside and explore the cloth up close.</p>
+      <button class="primary" id="enter">Enter showroom <span aria-hidden="true">↗︎</span></button></div>
+      <button class="maison-link" id="atelierBtn">About the maison <span>↗︎</span></button>
+    </section>
+    <button id="heroProduct" class="cover" aria-label="View VEIL dinner jacket">
+      <span class="cover-rule"></span>
+      <span class="cover-product"><span class="cover-hook"></span><img src="maison-veil.webp" alt="VEIL black dinner jacket with satin peak lapels" fetchpriority="high"></span>
+      <span class="cover-tag"><span><small>FEATURED SILHOUETTE</small><strong>Veil <i>/</i> Dinner Jacket</strong></span><b>↗︎</b></span>
+    </button>
+    <div id="stage" class="stage" hidden>
+      <div class="architecture"></div>
+      <canvas id="scene" aria-label="Garment rail"></canvas>
+      <div id="hotspots"></div>
+      <div id="wallUI" class="room-heading"><small id="wallNum"></small><h2 id="wallTitle"></h2></div>
+      <div id="railHint" class="rail-hint"><button id="railPrev" aria-label="Previous garment">←</button><button class="rail-current" id="inspectCurrent"><small id="railNumber"></small><strong id="railName"></strong></button><button id="railNext" aria-label="Next garment">→</button></div>
+      <div id="studioView" class="studio-view" hidden><img id="studioPhoto" alt=""></div>
+      <span id="fabricHint" class="fabric-hint" hidden>Drag to move the fabric</span>
+      <div class="view-modes" id="viewModes" hidden><button data-mode="model">Live fabric</button><button data-mode="front">Studio photo</button></div>
+      <div id="fallback" class="fallback" hidden><div id="fallbackItems"></div></div>
+    </div>
+    <section id="detail" class="detail" aria-labelledby="productName" hidden>
+      <div class="detail-head"><small id="sku"></small><button class="close" id="closeDetail" aria-label="Return to garment rail">×</button></div>
+      <div class="detail-copy"><div class="product-title"><div><p id="pieceName"></p><h2 id="productName"></h2></div><b id="price"></b></div>
+      <p id="description"></p><p class="colour"><i id="swatch"></i><span id="detailType"></span></p></div>
+      <div class="order"><div class="size-label"><strong>Size</strong><span id="sizeHint">Select a size</span></div><div class="sizes" id="sizes"></div>
+      <div class="purchase"><div class="qty"><button id="minus" aria-label="Decrease quantity">−</button><span id="qty">1</span><button id="plus" aria-label="Increase quantity">+</button></div><button id="add" class="primary" disabled>Add to bag <span>↗︎</span></button></div></div>
+    </section>
+  </div>
+  <footer><span class="footer-title"><i></i> Showroom directory</span><nav id="nav" aria-label="Showroom directory"><button data-wall="-1" class="active">Entrance</button><button data-wall="0"><small>01</small> Atelier</button><button data-wall="1"><small>02</small> Salon</button></nav><button id="motion" class="motion" aria-pressed="true">Motion <span>on</span></button></footer>
+</main>
+<dialog id="bag" aria-labelledby="bagTitle"><div class="drawer-head"><div><small>UNVEILED MAISON</small><h2 id="bagTitle">Your bag <sup id="bagTotalCount"></sup></h2></div><button class="close" id="closeBag" aria-label="Close bag">×</button></div><div id="bagItems"></div><div class="drawer-end"><div>Subtotal <strong id="subtotal"></strong></div><button id="checkout" class="primary">Demo checkout <span>↗︎</span></button><p>This showroom is a demo. No payment is collected.</p><p id="checkoutStatus" role="status"></p></div></dialog>
+<dialog id="catalogue" aria-labelledby="indexTitle"><div class="drawer-head"><div><small>COLLECTION I</small><h2 id="indexTitle">Garment index</h2></div><button class="close" id="closeList" aria-label="Close index">×</button></div><div id="catalogueItems"></div></dialog>
+<dialog id="atelier" aria-labelledby="maisonTitle"><div class="drawer-head"><img width="58" src="brand/sigil.svg" alt=""><button class="close" id="atelierClose" aria-label="Close maison information">×</button></div><small>UNVEILED MAISON</small><h2 id="maisonTitle">The maison</h2><p>Our first collection pairs five tailored layers with five wardrobe essentials. The Atelier holds the outerwear. In the Salon, lighter pieces hang against oak and linen.</p><img class="house-photo" src="rooms/salon-wide.webp" alt="Oak and linen architecture of the Salon"><a class="brand-kit-link" href="brand/kit.html">View the brand kit ↗︎</a><button id="visitSalon" class="primary">Visit the Salon <span>→</span></button></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="catalogue.js"></script><script type="module" src="store.js?v=rooms1"></script>
+</body></html>
