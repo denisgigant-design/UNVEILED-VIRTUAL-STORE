@@ -45,3 +45,37 @@ dialog{inset:0 0 0 auto;position:fixed;margin:0;height:100%;max-height:100dvh;wi
 @media(prefers-reduced-motion:reduce){.room-light,.detail{transition:none!important}.stage.react .room-light{animation:none!important}}
 
 .control-deck>.rail-hint{grid-area:1/1}.control-deck{grid-template-rows:minmax(0,1fr)}.architecture{background-image:url('editorial/maison-room.svg'),url('editorial/rail-studio.webp')}.room-mark{top:12%}
+
+/* MAISON 04 — uncropped architecture, Bordeaux editorial and Dublin visit */
+.architecture{background-image:url('editorial/maison-room.svg');background-repeat:no-repeat;background-size:100% 100%;background-position:center;filter:none;background-color:#3e2e24}
+.architecture.full-room{background-size:100% 100%;background-position:center}
+@media(max-width:700px) and (orientation:portrait){
+  .architecture{background-size:auto 100%;background-position:left center}
+  .architecture.full-room{background-size:100% 100%;background-position:center}
+  .room-mark{top:12%;left:58%}
+  .mast nav .visit-nav{display:none}
+}
+.bordeaux-campaign{position:relative;isolation:isolate;overflow:hidden;min-height:clamp(460px,68vw,770px);padding:clamp(36px,8vw,130px) var(--pad);display:grid;grid-template-columns:1fr .9fr;align-items:center;gap:4vw;background:radial-gradient(ellipse at 75% 48%,#843346 0%,#501b2b 40%,#250d17 100%);color:#f5e1d7;border-block:1px solid #d6b58c38}
+.bordeaux-campaign:before{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;background:repeating-linear-gradient(105deg,transparent 0 15px,#ffffff03 16px 17px),linear-gradient(120deg,transparent,#16081066);opacity:.65}
+.bordeaux-copy{position:relative;z-index:2;max-width:660px}
+.bordeaux-copy small,.visit-intro small,.visit-info small,.bordeaux-caption small{font-size:10px;letter-spacing:.23em;color:#e3bea6}
+.bordeaux-copy h2{font-size:clamp(72px,12vw,190px);line-height:.77;letter-spacing:-.065em;font-weight:400;margin:32px 0}
+.bordeaux-copy h2 em,.visit-intro h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.075em}
+.bordeaux-copy p{font-size:clamp(14px,1.3vw,19px);color:#e1c4bd;max-width:340px;line-height:1.55}
+.bordeaux-link{display:inline-flex;align-items:center;gap:28px;border-bottom:1px solid #e3b88f;padding:11px 0;margin-top:30px;text-transform:uppercase;letter-spacing:.11em;font-size:12px}
+.bordeaux-link:hover{color:#f9ce9d}.bordeaux-link span{font-size:18px}
+.bordeaux-piece{position:relative;min-width:0;height:clamp(330px,49vw,640px);display:grid;place-items:center}
+.bordeaux-piece>span{position:absolute;font-family:var(--serif);font-size:clamp(240px,34vw,500px);line-height:1;color:#e4bda610;letter-spacing:-.09em;pointer-events:none}
+.bordeaux-piece>img{width:100%;height:100%;max-height:640px;object-fit:contain;position:relative;z-index:1;filter:drop-shadow(18px 34px 22px #17081094);transition:transform .65s cubic-bezier(.2,.8,.2,1)}
+.bordeaux-campaign:hover .bordeaux-piece>img{transform:translateY(-8px) rotate(-1deg)}
+.bordeaux-caption{position:absolute;bottom:0;right:0;text-align:right;z-index:2}
+.bordeaux-caption strong{display:block;font:22px var(--serif);color:#f5e1d7}
+.bordeaux-monogram{position:absolute;top:7%;right:5%;opacity:.23;transform:rotate(-12deg)}.bordeaux-monogram img{width:clamp(70px,12vw,190px)}
+.maison-visit{background:#1d1816;border-top:1px solid #bca27b40;display:grid;grid-template-columns:1fr 1fr;gap:clamp(30px,8vw,120px);padding:clamp(52px,9vw,140px) var(--pad);position:relative;overflow:hidden}
+.visit-intro{position:relative;isolation:isolate}.visit-intro h2{font-size:clamp(68px,10vw,148px);line-height:.8;letter-spacing:-.055em;font-weight:400;margin:27px 0 30px}
+.visit-intro p{max-width:330px;color:#c0b3a5;line-height:1.6}.visit-intro>img{position:absolute;width:60%;max-width:280px;right:0;bottom:0;opacity:.08;z-index:-1}
+.visit-info{align-self:center;display:grid;gap:30px}.visit-info h3{font:36px var(--serif);font-weight:400;color:#f4ede3;margin:10px 0 8px}
+.visit-address address{font-style:normal;color:#d1c1af;line-height:1.55}.visit-address a{display:inline-block;border-bottom:1px solid #ad8b65;padding-bottom:5px;margin-top:13px;font-size:12px;color:#e6c6a0}
+.visit-hours dl{margin:10px 0 0}.visit-hours dl>div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #7d67523f;padding:13px 0;color:#e5d6c6;font-size:14px}.visit-hours dd{margin:0;color:#e2c29a;font-variant-numeric:tabular-nums}
+.visit-note{font-size:10px;color:#9e8d7f;letter-spacing:.02em}
+@media(max-width:700px){.bordeaux-campaign{grid-template-columns:1fr;padding:44px 20px 34px;gap:20px;min-height:0}.bordeaux-copy h2{font-size:clamp(68px,18vw,112px);margin:24px 0}.bordeaux-copy p{max-width:290px}.bordeaux-link{margin-top:16px}.bordeaux-piece{height:clamp(300px,89vw,490px)}.bordeaux-piece>span{font-size:85vw}.bordeaux-caption{bottom:0}.bordeaux-monogram{top:20px;right:20px}.maison-visit{grid-template-columns:1fr;padding:55px 20px;gap:40px}.visit-intro h2{font-size:clamp(70px,19vw,108px)}.visit-info{gap:26px}}
