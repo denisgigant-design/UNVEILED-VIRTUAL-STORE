@@ -64,12 +64,14 @@ $('sound').onclick=()=>{soundEnabled=!soundEnabled;try{localStorage.setItem('unv
 soundUI();
 let lastBrowse=-1;
 function metrics(){
+  const joined=window.MaisonJoinedMetrics?.();if(joined)return {start:joined.start,distance:joined.distance};
   const start=journey.getBoundingClientRect().top+scrollY;
   const distance=Math.max(1,journey.offsetHeight-$('showroom').offsetHeight);
   return {start,distance};
 }
 function resizeJourney(){
   journey.style.setProperty('--journey-distance',Math.round(Math.max(230,innerHeight*.54)*(CATALOGUE.length-1))+'px');
+  window.MaisonRefreshJoined?.();
 }
 function navigate(i,instant=false){
   i=limit(i,0,CATALOGUE.length-1);state.rail=i;syncRail();
