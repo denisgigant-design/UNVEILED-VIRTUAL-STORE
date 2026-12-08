@@ -1,11 +1,9 @@
-# UNVEILED Maison · The Dressing Rooms
+# UNVEILED / After Hours
 
-A static, interactive Three.js fashion showroom. Serve the repository root over HTTP or publish it with GitHub Pages. There is no build step.
+A static editorial storefront for ten garments. Serve the repository root over HTTP or publish it with GitHub Pages. There is no build step.
 
-The Atelier holds five outerwear pieces. The Salon holds five essentials. Each room uses dedicated landscape and portrait photographs. The active garment textures are the ten root-level maison garment WebPs. VEIL retains its original studio cutout. The other nine are individual transparent studio photographs generated for this edition.
+The campaign leads into a single interactive Three.js rail. Swipe horizontally, use a trackpad, or use the arrows and position controls to browse. Vertical scrolling carries on to the cutting-room journal and material studies. Garments rotate around their hanger hooks as the centre of attention moves along the rail. Select a piece to pull it forward and open sizing, fabric controls and bag actions. Escape returns it to its hanger.
 
-Click a piece on the rail or in the garment index to inspect it. Drag the photograph to move the fabric. The shoulder and waistband anchors stay in place as the sleeves, body or legs respond to a damped spring. Each piece also has a still studio view. The showroom falls back to the photographic catalogue when WebGL is unavailable. The virtual garments use frontal photography with limited tilt.
+All ten photographic meshes retain their garment-specific deformation profiles. A directional light casts alpha-cut garment and hanger shadows onto floor and wall receivers. The renderer sleeps between changes and skips offscreen work. WebGL loss falls back to studio photographs. A motion control and the system reduced-motion preference govern page and showroom transitions.
 
-Use a swipe, scroll wheel, rail buttons or arrow keys to browse. The 1 and 2 keys switch rooms and Escape returns to the rail. The bag retains its existing local storage format. Products and prices are illustrative and checkout is a demo.
-
-The brand directory contains the UV house monogram, UNVEILED wordmark, and locally hosted Italiana and DM Sans fonts with their licenses. The design combines pine (#24443c), ivory (#f8f6ee) and brass (#ad8d55).
+The catalogue and checkout are illustrative. The shopping bag preserves the existing local storage format. Brand marks, colours, type specimens and font licenses are available in the brand directory.

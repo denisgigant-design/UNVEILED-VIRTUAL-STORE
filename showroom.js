@@ -15,7 +15,20 @@ const profiles = {
   covenant: [2.24, .98, .95, 7.4, 'sleeves']
 };
 const ratio = {veil:931/1283, exodus:1108/1291, zion:1156/1303, genesis:1083/1358, ascend:874/1400, light:1093/1284, eden:1128/1270, remnant:904/1400, pilgrim:578/1400, covenant:1048/1393};
-const spacing = 2.30;
+const spacing = 1.54;
+// Upper silhouette sampled from the alpha channel of each studio cutout.
+const shoulders={
+  veil:[0.14,0.123,0.093,0.07,0.067,0.07,0.093,0.123,0.141],
+  exodus:[0.173,0.146,0.117,0.067,0.068,0.067,0.121,0.149,0.176],
+  zion:[0.182,0.156,0.116,0.067,0.067,0.067,0.121,0.16,0.191],
+  genesis:[0.332,0.195,0.126,0.086,0.066,0.087,0.127,0.2,0.33],
+  ascend:[0.145,0.127,0.101,0.068,0.066,0.068,0.101,0.128,0.146],
+  light:[0.125,0.101,0.07,0.077,0.081,0.077,0.068,0.102,0.127],
+  eden:[0.137,0.112,0.077,0.08,0.088,0.079,0.075,0.111,0.135],
+  remnant:[0.089,0.068,0.074,0.081,0.085,0.083,0.076,0.066,0.088],
+  pilgrim:[0.073,0.076,0.079,0.082,0.084,0.082,0.081,0.078,0.074],
+  covenant:[0.193,0.176,0.13,0.066,0.066,0.066,0.132,0.176,0.195]
+};
 
 // Adjacent panels share their seam vertices and the same deformation at each seam.
 function makeFabric(id, texture) {
@@ -39,7 +52,7 @@ function makeFabric(id, texture) {
       const free=smoothstep(row,.09,.96), sleeve=cut==='sleeves'
         ? smoothstep(edge,seam,1)*smoothstep(row,.08,cuff)* (1-smoothstep(row,cuff+.03,cuff+.15)) : 0;
       const leg=cut==='legs'?Math.sign(x)*smoothstep(row,.33,.98):0;
-      const depth=width*.024*(1-x*x)*Math.sin(Math.PI*row);
+      const depth=width*(.100*(1-x*x)-.068*edge**4)*Math.sin(Math.PI*row);
       pos.setXYZ(i,x*width*.5,(.5-row)*height,depth);
       swing[i*3]=height*(.085*free*free+.038*sleeve+.018*leg);
       swing[i*3+1]=height*(.014*sleeve*edge+.010*free*edge);
@@ -60,101 +73,110 @@ function makeFabric(id, texture) {
       bent.dispose();return new T.BufferAttribute(normal,3);
     });
     const piece=new T.Mesh(geo,material);
-    piece.renderOrder=3;group.add(piece);
+    piece.castShadow=true;
+    piece.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:texture,alphaTest:.16,side:T.DoubleSide});
+    group.add(piece);
   }
   return group;
 }
-function softPatch() {
-  const c=document.createElement('canvas');c.width=c.height=64;
-  const ctx=c.getContext('2d'),g=ctx.createRadialGradient(32,32,1,32,32,32);
-  g.addColorStop(0,'white');g.addColorStop(.52,'rgba(255,255,255,.52)');g.addColorStop(1,'rgba(255,255,255,0)');
-  ctx.fillStyle=g;ctx.fillRect(0,0,64,64);return new T.CanvasTexture(c);
-}
 export function createShowroom(canvas,state,spots,onError) {
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'low-power'});
-  renderer.setClearColor(0,0);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
-  const world=new T.Scene(), camera=new T.OrthographicCamera(-4,4,2.4,-2.4,.1,30);
-  world.add(new T.HemisphereLight(0xfffaf0,0xe3dbc9,1.36));
-  const sun=new T.DirectionalLight(0xfff6df,1.05);sun.position.set(-3,4,7);world.add(sun);
-  const loader=new T.TextureLoader(), metal=new T.MeshStandardMaterial({color:0xb69b77,roughness:.48,metalness:.27});
-  const hangerWood=new T.MeshStandardMaterial({color:0x604c38,roughness:.68});
-  const soft=softPatch(),slots=new Map(),failed=new Set();
-  let dirty=true;
-  const rack=new T.Mesh(new T.CylinderGeometry(.026,.026,26,16),metal);
-  rack.rotation.z=Math.PI/2;world.add(rack);
-  function tube(points,r,mat) {
-    return new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),20,r,8),mat);
+  renderer.setClearColor(0,0);renderer.setPixelRatio(Math.min(devicePixelRatio,1.55));
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.VSMShadowMap;
+  const world=new T.Scene(),camera=new T.OrthographicCamera(-4,4,2.4,-2.4,.1,40);
+  world.add(new T.HemisphereLight(0xfff8f2,0xb7afac,1.36));
+  const key=new T.DirectionalLight(0xfff2e7,1.12);key.castShadow=true;world.add(key,key.target);
+  key.shadow.mapSize.set(1024,1024);key.shadow.radius=6;key.shadow.blurSamples=8;Object.assign(key.shadow.camera,{left:-7,right:7,top:4.8,bottom:-4.8,near:.1,far:25});
+  key.shadow.camera.updateProjectionMatrix();key.shadow.bias=-.00022;key.shadow.normalBias=.012;
+  const wallZ=-.85,groundY=-2.13,barY=1.73,pivotY=barY-.196;
+  const receiver=new T.ShadowMaterial({opacity:.24,depthWrite:false});
+  const wall=new T.Mesh(new T.PlaneGeometry(46,14),receiver);
+  wall.position.set(6,groundY+7,wallZ);wall.receiveShadow=true;world.add(wall);
+  const floor=new T.Mesh(new T.PlaneGeometry(46,20),receiver);
+  floor.rotation.x=-Math.PI*.5;floor.position.set(6,groundY,wallZ+10);floor.receiveShadow=true;world.add(floor);
+  const chrome=new T.MeshStandardMaterial({color:0xb7b5b5,metalness:.32,roughness:.32});
+  const hangerMaterial=new T.MeshStandardMaterial({color:0x373234,roughness:.64});
+  const length=(CATALOGUE.length-1)*spacing;
+  const rail=new T.Mesh(new T.CylinderGeometry(.026,.026,length+1.5,20),chrome);
+  rail.position.set(length/2,barY,-.12);rail.rotation.z=Math.PI/2;rail.castShadow=true;world.add(rail);
+  function tube(points,r,material){
+    const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+    const mesh=new T.Mesh(new T.TubeGeometry(path,18,r,8),material);mesh.castShadow=true;return mesh;
   }
-  function patch(w,h,map,color,opacity) {
-    return new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,color,transparent:true,opacity,depthWrite:false}));
+  for(const x of [-.70,length*.50,length+.70]){
+    world.add(tube([[x,barY,-.12],[x,barY+.015,-.27],[x,barY+.06,wallZ]],.024,chrome));
   }
-  function load(p,index) {
-    if(slots.has(p.id))return slots.get(p.id);
-    const shadowCanvas=document.createElement('canvas');
-    shadowCanvas.width=192;shadowCanvas.height=256;
-    const penumbra=new T.CanvasTexture(shadowCanvas);
-    const tex=loader.load('./maison-'+p.id+'.webp?v=rooms1',loaded=>{
-      const ctx=shadowCanvas.getContext('2d');
-      ctx.filter='blur(3px)';ctx.drawImage(loaded.image,8,8,176,240);
-      penumbra.needsUpdate=true;dirty=true;
-    },undefined,()=>{failed.add(p.id);onError(p.id);});
+  const slots=[],failed=new Set(),loader=new T.TextureLoader();let dirty=true;
+  CATALOGUE.forEach((p,index)=>{
+    const tex=loader.load('./maison-'+p.id+'.webp?v=rooms1',()=>{dirty=true;},undefined,()=>{failed.add(p.id);onError(p.id);});
     tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-    const height=profiles[p.id][0], width=height*ratio[p.id], root=new T.Group();
-    const support=new T.Group();support.position.z=-.12;
-    support.add(tube([[0,-.12,0],[0,.09,0],[-.045,.16,0],[-.02,.216,0],[.039,.216,0],[.062,.17,0]],.012,metal));
+    const height=profiles[p.id][0],width=height*ratio[p.id],root=new T.Group(),support=new T.Group();
+    root.position.set(index*spacing,pivotY,-.12);
+    support.add(tube([[0,-.17,0],[0,.09,0],[-.045,.16,0],[-.02,.216,0],[.039,.216,0],[.062,.17,0]],.013,chrome));
     if(p.id==='pilgrim') {
-      const clip=new T.Mesh(new T.BoxGeometry(width*.70,.04,.05),hangerWood);clip.position.y=-.018;support.add(clip);
-    }else support.add(tube([[-width*.29,-height*.23,0],[-width*.17,-height*.12,0],[0,-height*.038,0],[width*.17,-height*.12,0],[width*.29,-height*.23,0]],.023,hangerWood));
-    const fabric=makeFabric(p.id,tex);fabric.position.y=-height/2;
-    const shadow=patch(width*192/176,height*256/240,penumbra,0x241d19,.22);shadow.position.set(.085,-height/2-.055,-.30);
-    const glow=patch(width*1.7,height*1.45,soft,0xfffcdd,.32);glow.position.set(0,-height*.5,-.4);
-    const floor=patch(width*1.18,.13,soft,0x473b2c,.27);floor.position.z=-.35;
-    root.add(support,glow,shadow,floor,fabric);world.add(root);
-    const slot={root,support,fabric,shadow,glow,floor,index,height,width,p};slots.set(p.id,slot);return slot;
-  }
-  let last=0,center=0,oldWall=-2,oldId=null,sway=0,velocity=0,fold=0,foldVelocity=0,oldPull=0,oldTilt=0,oldRail=0,W=0,H=0,previousFrame='';
-  function frame(now) {
-    const w=canvas.clientWidth,h=canvas.clientHeight;
-    if(!w||!h||state.wall<0||state.mode==='front'&&state.selected||state.contextLost){last=0;dirty=true;return;}
-    const dt=Math.min(.033,(now-last)/1000||.016);last=now;
-    const aspect=w/h, picked=state.selected, id=picked?.id, switched=oldWall!==state.wall;
-    if(switched){CATALOGUE.forEach((p,i)=>{if(p.wall===state.wall)load(p,i);});oldWall=state.wall;center=state.rail*spacing;}
+      const clip=new T.Mesh(new T.BoxGeometry(width*.70,.04,.05),hangerMaterial);clip.position.y=-.018;clip.castShadow=true;support.add(clip);
+    }else{
+      const positions=[-.25,-.19,-.13,-.07,0,.07,.13,.19,.25];
+      support.add(tube(positions.map((x,j)=>[x*width,-height*shoulders[p.id][j],0]),.020,hangerMaterial));
+    }
+    const garment=new T.Group(),fabric=makeFabric(p.id,tex);
+    fabric.position.set(0,-height/2,.055);garment.add(fabric);root.add(support,garment);world.add(root);
+    slots.push({index,p,root,support,garment,fabric,height,width,pull:0});
+  });
+  const veil=new T.Mesh(new T.PlaneGeometry(45,28),new T.MeshBasicMaterial({color:0x151419,transparent:true,opacity:0,depthWrite:false}));
+  world.add(veil);
+  const scenePlate=canvas.parentElement.querySelector('.architecture');
+  let last=0,center=state.rail,zoom=0,aimY=0,lastId=null,oldRail=state.rail,oldRot=0,oldTilt=0;
+  let sway=0,velocity=0,fold=0,foldV=0,W=0,H=0,previous='';
+  function ease(current,target,blend){const value=lerp(current,target,blend);return Math.abs(value-target)<.0008?target:value;}
+  const projected=new T.Vector3();
+  function frame(now){
+    const w=canvas.clientWidth,h=canvas.clientHeight,picked=state.selected;
+    if(!w||!h||!state.inView||state.contextLost||document.hidden||picked&&state.mode==='front'){last=0;dirty=true;return;}
+    const dt=Math.min(.04,(now-last)/1000||.016);last=now;
+    const blend=state.reduced?1:1-Math.exp(-7.3*dt);
+    const aspect=w/h,baseH=Math.max(4.95,4.1/aspect);
+    const focus=picked||CATALOGUE[Math.round(state.rail)],prof=profiles[focus.id];
+    const targetH=picked?Math.max(prof[0]/.72,prof[0]*ratio[focus.id]/(.78*aspect)):baseH;
+    const targetY=picked?pivotY-prof[0]/2-.025:0;
+    center=ease(center,state.rail,blend);zoom=zoom?ease(zoom,targetH,blend):baseH;aimY=ease(aimY,targetY,blend);
+    if(lastId!==picked?.id){velocity=picked?5.8:0;foldV=picked?-2:0;lastId=picked?.id;}
+    const impulse=picked?(state.rotation-oldRot)*8+(state.tilt-oldTilt)*4:(state.rail-oldRail)*1.5;
+    oldRot=state.rotation;oldTilt=state.tilt;oldRail=state.rail;
+    velocity+=clamp(impulse,-3,3)+(-56*sway-prof[3]*velocity)*dt;sway+=velocity*dt;
+    foldV+=(-83*fold-8*foldV+17*sway)*dt;fold+=foldV*dt;
+    if(state.reduced||Math.abs(velocity)+Math.abs(sway)+Math.abs(fold)+Math.abs(foldV)<.002)sway=velocity=fold=foldV=0;
+    for(const s of slots)s.pull=ease(s.pull,s.p===picked?1:0,blend);
+    const sig=[w,h,center,zoom,aimY,sway,fold,state.rotation,state.tilt,...slots.map(s=>s.pull)].join('|');
+    if(!dirty&&previous===sig)return;dirty=false;previous=sig;
     if(w!==W||h!==H){renderer.setSize(w,h,false);W=w;H=h;}
-    if(id!==oldId||switched){sway=fold=0;velocity=picked?6.5:0;foldVelocity=picked?-4:0;oldId=id;oldPull=state.rotation;oldTilt=state.tilt;oldRail=state.rail;}
-    const prof=profiles[(picked||CATALOGUE[state.wall*5+Math.round(state.rail)]).id];
-    const impulse=picked?(state.rotation-oldPull)*8+(state.tilt-oldTilt)*4:(state.rail-oldRail)*1.5;
-    oldPull=state.rotation;oldTilt=state.tilt;oldRail=state.rail;
-    velocity+=clamp(impulse,-3,3);velocity+=(-56*sway-prof[3]*velocity)*dt;sway+=velocity*dt;
-    foldVelocity+=(-83*fold-8*foldVelocity+17*sway)*dt;fold+=foldVelocity*dt;
-    if(state.reduced||Math.abs(sway)+Math.abs(velocity)+Math.abs(fold)+Math.abs(foldVelocity)<.002)sway=velocity=fold=foldVelocity=0;
-
-    const viewH=picked?Math.max(prof[0]/.76,prof[0]*ratio[id]/(.83*aspect)):Math.max(4.85,2.65/aspect);
-    const viewW=viewH*aspect,top=picked?prof[0]*.5+viewH*.048:viewH*.295;
-    const margin=picked?0:Math.min(spacing,Math.max(0,(viewW-3)*.32));
-    const target=clamp(state.rail*spacing,margin,4*spacing-margin);
-    center=lerp(center,target,picked||switched||state.reduced?1:1-Math.exp(-9*dt));
-    if(Math.abs(center-target)<.001)center=target;
-    const signature=[W,H,state.wall,id,state.rail,state.rotation,state.tilt,state.reduced,center,sway,fold].join('|');
-    if(!dirty&&signature===previousFrame)return;
-    previousFrame=signature;dirty=false;
-    camera.left=-viewW/2;camera.right=viewW/2;camera.top=viewH/2;camera.bottom=-viewH/2;
-    camera.position.set(center,0,10);camera.updateProjectionMatrix();
-    rack.position.set(center,top+.19,-.14);rack.visible=!picked;
-    for(const s of slots.values()) {
-      const {root,support,fabric,shadow,glow,floor,height,width,p,index}=s;
-      root.visible=p.wall===state.wall&&(!picked||p===picked);
-      if(!root.visible)continue;
-      const x=(index%5)*spacing;root.position.set(x,top,0);
-      support.visible=!picked;glow.material.opacity=picked?.32:Math.max(0,1-Math.abs(state.rail*spacing-x)/spacing)*.48;
-      floor.position.y=picked?-height-.14:-viewH*.385-top;
-      const flex=profiles[p.id][2], strength=picked?1:.40;
-      fabric.rotation.set(state.reduced?0:state.tilt*.22,state.reduced?0:state.rotation*.27,sway*.068*strength);
-      for(const mesh of fabric.children){mesh.morphTargetInfluences[0]=sway*flex*strength;mesh.morphTargetInfluences[1]=(fold+sway*.22)*flex*strength;}
-      shadow.rotation.copy(fabric.rotation);shadow.material.opacity=picked?.15:.21;
-      const btn=spots[index], px=(.5+(x-center)/viewW)*w;
-      btn.style.left=px+'px';btn.style.top=(.5-(top-height/2)/viewH)*h+'px';
-      btn.style.width=width/viewW*w+'px';btn.style.height=height/viewH*h+'px';
-      btn.style.visibility=px+width/viewW*w/2>0&&px-width/viewW*w/2<w?'visible':'hidden';
+    const cx=center*spacing,vw=zoom*aspect;
+    camera.left=-vw/2;camera.right=vw/2;camera.top=zoom/2;camera.bottom=-zoom/2;
+    camera.position.set(cx,aimY+1.45,12);camera.lookAt(cx,aimY,0);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+    key.target.position.set(cx,0,0);key.position.set(cx-2.7,3.8,7.8);
+    // Keep the photographic floor junction on the plane that receives the shadow.
+    const seam=projected.set(cx,groundY,wallZ).project(camera).y;
+    const seamPx=(1-seam)*h*.5,photoH=Math.max(baseH/zoom*h,seamPx/.857,(h-seamPx)/.143);
+    scenePlate.style.backgroundSize='100% '+photoH+'px';
+    scenePlate.style.backgroundPosition='center '+(seamPx-photoH*.857)+'px';
+    const selectionStrength=slots.reduce((max,s)=>Math.max(max,s.pull),0);
+    veil.visible=selectionStrength>.001;veil.position.set(cx,aimY,.30+.46*selectionStrength);veil.material.opacity=.70*selectionStrength;
+    for(const s of slots){
+      // Composite the scrim after the rack and before the garment being lifted.
+      veil.renderOrder=2;
+      for(const m of s.fabric.children)m.renderOrder=s.pull>.04?3:1;
+      const offset=s.index-center;
+      const angle=Math.tanh(offset*1.65)*.63;
+      s.root.rotation.y=angle;
+      s.garment.rotation.y=-angle*s.pull;
+      s.garment.position.set(0,.14*s.pull+.028*sway*s.pull,1.18*s.pull);
+      const strength=picked&&s.p!==picked?.04:picked?1:.35;
+      s.fabric.rotation.set(state.tilt*.20*s.pull,state.rotation*.29*s.pull,sway*.063*strength);
+      for(const m of s.fabric.children){m.morphTargetInfluences[0]=sway*profiles[s.p.id][2]*strength;m.morphTargetInfluences[1]=(fold+sway*.22)*profiles[s.p.id][2]*strength;}
+      const pos=projected.set(s.index*spacing,pivotY-s.height/2,-.12).project(camera);
+      const px=(pos.x*.5+.5)*w,py=(.5-pos.y*.5)*h,pw=s.width*Math.cos(angle)/vw*w,ph=s.height/zoom*h;
+      const btn=spots[s.index];btn.style.left=px+'px';btn.style.top=py+'px';btn.style.width=pw+'px';btn.style.height=ph+'px';btn.style.zIndex=String(20-Math.round(Math.abs(offset)));
+      btn.style.visibility=px+pw/2>0&&px-pw/2<w?'visible':'hidden';
     }
     renderer.render(world,camera);
   }
