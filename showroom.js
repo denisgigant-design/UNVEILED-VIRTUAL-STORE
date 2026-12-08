@@ -134,10 +134,10 @@ export function createShowroom(canvas,state,spots,onError) {
     if(!w||!h||!state.inView||state.contextLost||document.hidden){last=0;dirty=true;return;}
     const dt=Math.min(.04,(now-last)/1000||.016);last=now;
     const blend=state.reduced?1:1-Math.exp(-7.3*dt);
-    const aspect=w/h,baseH=Math.max(4.95,4.1/aspect);
+    const aspect=w/h,baseH=Math.max(4.65,2.85/aspect);
     const focus=picked||CATALOGUE[Math.round(state.rail)],prof=profiles[focus.id];
     const targetH=baseH;
-    const targetY=0;
+    const targetY=-.28;
     center=ease(center,state.rail,blend);zoom=zoom?ease(zoom,targetH,blend):baseH;aimY=ease(aimY,targetY,blend);
     if(lastId!==picked?.id){velocity=picked?3.5:0;foldV=picked?-1.5:0;lastId=picked?.id;}
     if(lastPulse!==state.pulse){lastPulse=state.pulse;velocity+=state.pulseKind==='bag'?5.4:2.9;foldV-=state.pulseKind==='bag'?2.4:1.2;}
@@ -148,7 +148,7 @@ export function createShowroom(canvas,state,spots,onError) {
     foldV+=(-83*fold-8*foldV+17*sway)*dt;fold+=foldV*dt;
     if(state.reduced||Math.abs(velocity)+Math.abs(sway)+Math.abs(fold)+Math.abs(foldV)<.002)sway=velocity=fold=foldV=0;
     for(const s of slots)s.pull=ease(s.pull,s.p===picked?1:0,blend);
-    const sig=[w,h,center,zoom,aimY,sway,fold,state.rotation,state.tilt,lightLevel,focus.id,...slots.map(s=>s.pull)].join('|');
+    const sig=[w,h,center,zoom,aimY,sway,fold,state.rotation,state.tilt,lightLevel,focus.id,...slots.map(s=>s.pull),...slots.map(s=>s.front||0)].join('|');
     if(!dirty&&previous===sig)return;dirty=false;previous=sig;
     if(w!==W||h!==H){renderer.setSize(w,h,false);W=w;H=h;}
     const cx=center*spacing,vw=zoom*aspect;
