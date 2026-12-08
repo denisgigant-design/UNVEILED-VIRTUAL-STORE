@@ -32,7 +32,7 @@ const shoulders={
 };
 
 // Adjacent panels share their seam vertices and the same deformation at each seam.
-function makeFabric(id, texture) {
+function makeFabric(id, texture, accent) {
   const [originalHeight, cuff, , , cut] = profiles[id], height=originalHeight*GARMENT_SCALE, width = height * ratio[id];
   const group = new T.Group();
   const columns = cut === 'sleeves' ? 3 : cut === 'legs' ? 2 : 1;
@@ -40,6 +40,33 @@ function makeFabric(id, texture) {
     map:texture, transparent:true, alphaTest:.085, roughness:.94, metalness:0,
     emissiveMap:texture, emissive:0x393735, emissiveIntensity:.45, side:T.DoubleSide
   });
+  // A short alpha-contour highlight, not a light source. The original fabric
+  // lighting is untouched, and the contour follows the animated cloth mesh.
+  const contour={amount:{value:0},tint:{value:new T.Color(accent)},step:{value:new T.Vector2(.006,.004)}};
+  group.userData.contour=contour;
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.uContourAmount=contour.amount;
+    shader.uniforms.uContourTint=contour.tint;
+    shader.uniforms.uContourStep=contour.step;
+    shader.fragmentShader='uniform float uContourAmount;\nuniform vec3 uContourTint;\nuniform vec2 uContourStep;\n'+shader.fragmentShader;
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      #ifdef USE_MAP
+      if(uContourAmount > 0.001){
+        vec2 uv0=vMapUv;
+        vec2 d=uContourStep;
+        float a=texture2D(map,uv0).a;
+        float m=min(texture2D(map,uv0+vec2(d.x,0.)).a,texture2D(map,uv0-vec2(d.x,0.)).a);
+        m=min(m,min(texture2D(map,uv0+vec2(0.,d.y)).a,texture2D(map,uv0-vec2(0.,d.y)).a));
+        m=min(m,min(texture2D(map,uv0+d*.707).a,texture2D(map,uv0-d*.707).a));
+        m=min(m,min(texture2D(map,uv0+vec2(d.x,-d.y)*.707).a,texture2D(map,uv0+vec2(-d.x,d.y)*.707).a));
+        float edge=smoothstep(.04,.65,a-m);
+        outgoingLight=mix(outgoingLight,uContourTint,edge*uContourAmount);
+      }
+      #endif
+      #include <opaque_fragment>
+    `);
+  };
+  material.customProgramCacheKey=()=> 'maison-contour-v1';
   for (let panel=0; panel<columns; panel++) {
     const geo = new T.PlaneGeometry(1,1,columns===1?32:16,42);
     const pos = geo.attributes.position, uv = geo.attributes.uv;
@@ -120,17 +147,14 @@ export function createShowroom(canvas,state,spots,onError) {
       const positions=[-.25,-.19,-.13,-.07,0,.07,.13,.19,.25];
       support.add(tube(positions.map((x,j)=>[x*width,-height*shoulders[p.id][j],0]),.020,hangerMaterial));
     }
-    const garment=new T.Group(),fabric=makeFabric(p.id,tex);
+    const garment=new T.Group(),fabric=makeFabric(p.id,tex,p.accent);
     fabric.position.set(0,-height/2,.055);garment.add(fabric);root.add(support,garment);world.add(root);
     slots.push({index,p,root,support,garment,fabric,height,width,pull:0});
   });
-  const spot=new T.SpotLight(0xffe6bf,0,13,.46,.74,1.3);world.add(spot,spot.target);
-  const rim=new T.PointLight(0xffffff,0,4,1.5);world.add(rim);
-  const glowColor=new T.Color();
   // CSS chooses the 4K source before WebGL loads; camera never changes the room.
   const roomMedia=matchMedia('(orientation: portrait)');
   roomMedia.addEventListener?.('change',()=>{dirty=true;});
-  let last=0,center=state.rail,zoom=0,aimY=0,lastId=null,oldRail=state.rail,oldRot=0,oldTilt=0,lastPulse=0,lightLevel=0,clickAt=-1e6;
+  let last=0,center=state.rail,zoom=0,aimY=0,lastId=null,oldRail=state.rail,oldRot=0,oldTilt=0,lastPulse=0,outlineAt=-1e6,clickAt=-1e6;
   let sway=0,velocity=0,fold=0,foldV=0,W=0,H=0,previous='';
   function ease(current,target,blend){const value=lerp(current,target,blend);return Math.abs(value-target)<.0008?target:value;}
   const projected=new T.Vector3();
@@ -145,28 +169,28 @@ export function createShowroom(canvas,state,spots,onError) {
     const targetY=.25;
     center=ease(center,state.rail,blend);zoom=zoom?ease(zoom,targetH,blend):baseH;aimY=ease(aimY,targetY,blend);
     if(lastId!==picked?.id){velocity=picked?2.1:0;foldV=picked?-1:0;lastId=picked?.id;}
-    if(lastPulse!==state.pulse){lastPulse=state.pulse;clickAt=now;velocity+=state.pulseKind==='bag'?3.8:state.pulseKind==='size'?1.9:2.5;foldV-=state.pulseKind==='bag'?1.8:1;}
+    if(lastPulse!==state.pulse){lastPulse=state.pulse;clickAt=now;if(state.pulseKind==='select')outlineAt=now;velocity+=state.pulseKind==='bag'?3.8:state.pulseKind==='size'?1.9:2.5;foldV-=state.pulseKind==='bag'?1.8:1;}
     const age=(now-clickAt)/1000,wiggle=state.reduced||age>1.3?0:Math.sin(age*15)*Math.exp(-age*4.5);
-    lightLevel=ease(lightLevel,picked?1:0,blend);
+    const edgeAge=(now-outlineAt)/1000;
+    const outlinePower=picked&&edgeAge>=0&&edgeAge<.72?Math.min(1,edgeAge/.055)*Math.pow(1-edgeAge/.72,1.2):0;
     const impulse=picked?(state.rotation-oldRot)*8+(state.tilt-oldTilt)*4:(state.rail-oldRail)*1.5;
     oldRot=state.rotation;oldTilt=state.tilt;oldRail=state.rail;
     velocity+=clamp(impulse,-3,3)+(-56*sway-prof[3]*velocity)*dt;sway+=velocity*dt;
     foldV+=(-83*fold-8*foldV+17*sway)*dt;fold+=foldV*dt;
     if(state.reduced||Math.abs(velocity)+Math.abs(sway)+Math.abs(fold)+Math.abs(foldV)<.002)sway=velocity=fold=foldV=0;
     for(const s of slots)s.pull=ease(s.pull,s.p===picked?1:0,blend);
-    const sig=[w,h,center,zoom,aimY,sway,fold,wiggle,state.rotation,state.tilt,lightLevel,focus.id,...slots.map(s=>s.pull),...slots.map(s=>s.front||0)].join('|');
+    const sig=[w,h,center,zoom,aimY,sway,fold,wiggle,state.rotation,state.tilt,outlinePower,focus.id,...slots.map(s=>s.pull),...slots.map(s=>s.front||0)].join('|');
     if(!dirty&&previous===sig)return;dirty=false;previous=sig;
     if(w!==W||h!==H){renderer.setPixelRatio(Math.min(devicePixelRatio,2.5,Math.sqrt(3200000/(w*h))));renderer.setSize(w,h,false);W=w;H=h;}
     const cx=center*spacing,vw=zoom*aspect;
     camera.left=-vw/2;camera.right=vw/2;camera.top=zoom/2;camera.bottom=-zoom/2;
     camera.position.set(cx,aimY+.38,12);camera.lookAt(cx,aimY,0);camera.updateProjectionMatrix();camera.updateMatrixWorld();
     key.target.position.set(cx,0,0);key.position.set(cx-2.7,3.8,7.8);
-    spot.position.set(cx,3.8,3.8);spot.target.position.set(cx,pivotY-prof[0]*GARMENT_SCALE*.5,0);glowColor.set(focus.accent);spot.color.lerp(glowColor,blend);spot.intensity=lightLevel*8.5;rim.color.lerp(glowColor,blend);rim.position.set(cx,pivotY-prof[0]*GARMENT_SCALE*.45,-.58);rim.intensity=lightLevel*2.7;
     // The full-resolution architecture is independent from the garment camera.
     // Move only the invisible shadow receiver to the fixed photographic floor seam.
-    const sourceAspect=roomMedia.matches?9/16:16/9;
-    const photoH=Math.min(h,w/sourceAspect);
-    const seamFraction=((h-photoH)*.5+photoH*.75)/h;
+    const roomH=canvas.closest('#showroom').clientHeight;
+    const photoH=roomMedia.matches?Math.max(roomH,w/(9/16)):roomH;
+    const seamFraction=Math.min(.99,((roomH-photoH)*.5+photoH*.75)/h);
     const desiredY=1-2*seamFraction;
     const rayPoint=new T.Vector3(0,desiredY,0).unproject(camera);
     const rayDir=new T.Vector3();camera.getWorldDirection(rayDir);
@@ -190,7 +214,9 @@ export function createShowroom(canvas,state,spots,onError) {
       for(const m of s.fabric.children){m.morphTargetInfluences[0]=clamp(sway*profiles[s.p.id][2]*strength,-.52,.52);m.morphTargetInfluences[1]=clamp((fold+sway*.22)*profiles[s.p.id][2]*strength,-.55,.55);}
       const pos=projected.set(s.index*spacing,pivotY-s.height/2,s.root.position.z+s.garment.position.z).project(camera);
       const px=(pos.x*.5+.5)*w,py=(.5-pos.y*.5)*h,pw=s.width*Math.cos(angle)/vw*w,ph=s.height/zoom*h;
-      if(active){canvas.parentElement.style.setProperty('--glow-x',px/w*100+'%');canvas.parentElement.style.setProperty('--glow-y',py/h*100+'%');canvas.parentElement.style.setProperty('--glow-w',Math.min(90,pw/w*100+16)+'%');canvas.parentElement.style.setProperty('--glow-h',Math.min(90,ph/h*100+15)+'%');}
+      const contour=s.fabric.userData.contour;
+      contour.amount.value=s.p===picked?outlinePower:0;
+      contour.step.value.set(Math.min(.035,3/Math.max(1,pw)),Math.min(.035,3/Math.max(1,ph)));
       const btn=spots[s.index];btn.style.left=px+'px';btn.style.top=py+'px';btn.style.width=Math.max(42,pw)+'px';btn.style.height=Math.max(44,ph)+'px';btn.style.zIndex=String(active?100:20-Math.round(Math.abs(offset)));
       btn.style.visibility=px+pw/2>0&&px-pw/2<w?'visible':'hidden';
     }
