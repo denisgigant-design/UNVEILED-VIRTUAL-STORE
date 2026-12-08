@@ -441,8 +441,11 @@ function productFrame(p,aspect,focus=1){
   const nicheWidth=2*halfH*aspect*(mobile?mobileSlotsWidth:desktopSlotsWidth)[i];
   // Frame the entire photographed recess, including the gold plinth and arch.
   const radius=Math.max(nicheHeight/(2*angle*.70),nicheWidth/(2*angle*aspect*(mobile?.80:.55)),p.height*scale/(2*angle*.42),.8);
-  const x=p.x-(mobile?0:.19)*radius*angle*aspect;
-  const y=p.y+nicheHeight*.49;
+  // Keep the frame within the original photo, including the two edge niches.
+  const limitX=Math.max(0,halfH*aspect-radius*angle*aspect);
+  const limitY=Math.max(0,halfH-radius*angle);
+  const x=MathUtils.clamp(p.x-(mobile?0:.19)*radius*angle*aspect,-limitX,limitX);
+  const y=MathUtils.clamp(p.y+nicheHeight*.49,-limitY,limitY);
   return viewAround({x,y,z:p.z},radius,0,0,focus);
 }
 function flyThrough(aspect,progress){
