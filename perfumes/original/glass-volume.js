@@ -35,14 +35,19 @@ void refractThroughLiquid(inout vec3 diffuseLight) {
   if (abs(vertical) < 0.0001 && crossPlane < 0.0) wetEnd = wetStart;
   float distanceThroughLiquid = max(0.0, wetEnd - wetStart) / height;
 
-  vec3 absorption = exp(-max(vec3(0.10), vec3(1.0) - fluidColor)
-    * (distanceThroughLiquid * 2.05));
-  float wet = 1.0 - exp(-distanceThroughLiquid * 2.2);
+  // Beer-Lambert transmission: retain the background detail, with a deeper
+  // color along longer optical paths. Normalize by chamber depth, not height,
+  // so narrow and tall bottles do not acquire an artificially pale tint.
+  float chamberDepth = max(0.0001, fluidMax.z-fluidMin.z);
+  float pathDepth = distanceThroughLiquid*height/chamberDepth;
+  vec3 transmittance = mix(vec3(0.43),clamp(fluidColor,vec3(0.018),vec3(0.95)),0.72);
+  vec3 absorption = exp(log(transmittance) * pathDepth * 0.94);
+  float wet = 1.0 - exp(-pathDepth * 1.6);
   float deviation = abs(entry.y - level - dot(slope, entry.xz - center.xz));
   float meniscus = 1.0 - smoothstep(height * 0.005, height * 0.012, deviation);
   diffuseLight = diffuseLight * absorption
-    + fluidColor * wet * fluidLight * 0.083
-    + mix(vec3(0.92), fluidColor, 0.22) * meniscus * fluidLight * 0.012;
+    + fluidColor * wet * fluidLight * 0.025
+    + mix(vec3(0.92), fluidColor, 0.22) * meniscus * fluidLight * 0.018;
 }
 `;
 
@@ -59,7 +64,7 @@ export function addLiquidRefraction(mesh, bounds, product, fillHeight) {
   };
   mesh.userData.hasLiquidRefraction = true;
   mesh.material.userData.liquidView = uniforms.bottleEye.value;
-  mesh.material.customProgramCacheKey = () => 'atelier-glass-volume-v2';
+  mesh.material.customProgramCacheKey = () => 'atelier-optical-depth-v13';
   mesh.material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
