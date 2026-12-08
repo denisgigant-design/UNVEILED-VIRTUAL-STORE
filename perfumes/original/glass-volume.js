@@ -40,7 +40,7 @@ void refractThroughLiquid(inout vec3 diffuseLight) {
   // flat colored overlay or a dark, repeatedly multiplied absorption layer.
   float chamberDepth = max(0.0001, fluidMax.z-fluidMin.z);
   float pathDepth = distanceThroughLiquid*height/chamberDepth;
-  float wet = 1.0-exp(-pathDepth*2.15);
+  float wet = 1.0-exp(-pathDepth*2.65);
   float deviation = abs(entry.y - level - dot(slope, entry.xz - center.xz));
   float meniscus = 1.0 - smoothstep(height * 0.005, height * 0.012, deviation);
   vec3 incoming = max(diffuseLight,vec3(0.0));
@@ -50,11 +50,12 @@ void refractThroughLiquid(inout vec3 diffuseLight) {
   // Chromatic transmission stays bright in the dye's dominant channel.
   // Removing most of the incident yellow cast allows violet and teal to
   // stay true under the new warm architecture.
-  vec3 compensated = mix(incoming,vec3(luminance),0.83);
-  vec3 filterColor = mix(vec3(0.13),vec3(0.94),dye);
-  vec3 transmitted = compensated*filterColor;
-  diffuseLight = mix(incoming,transmitted,wet*0.94)
-    + fluidColor*wet*min(fluidLight,1.4)*0.024
+  vec3 compensated = mix(incoming,vec3(luminance),0.94);
+  // A rich dye attenuates complementary wavelengths, not the image detail.
+  vec3 filterColor = mix(vec3(0.075),vec3(1.0),pow(dye,vec3(1.16)));
+  vec3 transmitted = compensated*filterColor*1.07;
+  diffuseLight = mix(incoming,transmitted,wet*0.97)
+    + fluidColor*wet*min(fluidLight,1.4)*0.008
     + mix(vec3(0.92),fluidColor,0.22)*meniscus*min(fluidLight,1.4)*0.012;
 }
 `;
@@ -72,7 +73,7 @@ export function addLiquidRefraction(mesh, bounds, product, fillHeight) {
   };
   mesh.userData.hasLiquidRefraction = true;
   mesh.material.userData.liquidView = uniforms.bottleEye.value;
-  mesh.material.customProgramCacheKey = () => 'atelier-reference-transmission-v14';
+  mesh.material.customProgramCacheKey = () => 'atelier-rich-transmission-v15';
   mesh.material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
