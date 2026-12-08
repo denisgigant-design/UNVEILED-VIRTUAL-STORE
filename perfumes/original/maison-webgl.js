@@ -1,5 +1,5 @@
 import {makeWater} from './water.js?v=white-studio-1';
-import {addLiquidRefraction, bindLiquidCamera} from './glass-volume.js?v=white-studio-1';
+import {addLiquidRefraction, bindLiquidCamera} from './glass-volume.js?v=clear-shell-5';
 import {
   ACESFilmicToneMapping, AmbientLight, Box3, BoxGeometry, CanvasTexture, Color, DoubleSide, GLTFLoader,
   Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera,
@@ -132,6 +132,7 @@ const manualTurn = {x: 0, y: 0};
 const projected = new Vector3();
 const worldPoint = new Vector3();
 const hoverGap = .003;
+let scrollProgress=0;
 
 let renderer, studioReflection, water, shelves;
 let width = 0, height = 0, previousTime = 0;
@@ -343,10 +344,10 @@ async function loadBottle(product, loader) {
       material.roughness = .028;
       material.envMapIntensity = 1.55;
     } else if (/crystal/i.test(material.name)) {
-      material.color.set(product.glass).lerp(new Color(product.tone),.34);
-      material.attenuationColor = new Color(product.absorption);
-      material.attenuationDistance = product.distance*.82;
-      material.transmission = .965;
+      material.color.set('#ffffff').lerp(new Color(product.glass),.08);
+      material.attenuationColor = new Color('#ffffff');
+      material.attenuationDistance = product.distance*1.7;
+      material.transmission = .986;
       material.thickness = product.thickness*1.45;
       material.ior = 1.512;
       material.roughness = .018;
@@ -416,6 +417,8 @@ async function loadBottle(product, loader) {
   shadow.position.y=.012;
   group.add(pivot,shadow);
   product.shadow=shadow;
+  const contact=new Mesh(new PlaneGeometry(product.footprint.width*1.35,.17),new MeshBasicMaterial({map:shadowMap,transparent:true,opacity:.72,depthWrite:false,toneMapped:false}));
+  contact.position.set(0,.01,.025);contact.renderOrder=1;group.add(contact);product.platformContact=contact;
   product.refraction=addRefraction(group,product.tone,radius);
   scene.add(group);
   Object.assign(product,{group,pivot,bottle});
@@ -430,25 +433,36 @@ function viewAround({x, y, z}, radius, yaw, elevation, amount = 0) {
 }
 
 function galleryFrame(aspect){return viewAround({x:0,y:0,z:0},20,0,0);}
-function productFrame(p,aspect){
+function productFrame(p,aspect,focus=1){
+  const i=products.indexOf(p),mobile=aspect<.9;
   const scale=p.group?.scale.x||1;
-  const h=p.height*scale;
-  const mobile=aspect<.9;
-  const turnWidth=Math.hypot(p.footprint.width,p.footprint.depth)*scale;
-  const radius=Math.max(h/(2*angle*(mobile?.58:.62)),turnWidth/(2*angle*aspect*(mobile?.85:.48)),.8)+p.footprint.depth*scale*.20;
-  // Keep the flacon centred on phones above the description, and to the
-  // right of the description on desktop, without rotating the camera plane.
-  const x=p.x-(mobile?0:.30)*radius*angle*aspect;
-  const y=p.y+h*.5-(mobile?.14:0)*radius*angle;
-  return viewAround({x,y,z:p.z},radius,0,0,1);
+  const halfH=(20-.52)*angle;
+  const nicheHeight=2*halfH*((mobile?mobileShelf:desktopShelf)[i]-(mobile?.486:desktopTop[i]));
+  const nicheWidth=2*halfH*aspect*(mobile?mobileSlotsWidth:desktopSlotsWidth)[i];
+  // Frame the entire photographed recess, including the gold plinth and arch.
+  const radius=Math.max(nicheHeight/(2*angle*.70),nicheWidth/(2*angle*aspect*(mobile?.80:.55)),p.height*scale/(2*angle*.42),.8);
+  const x=p.x-(mobile?0:.19)*radius*angle*aspect;
+  const y=p.y+nicheHeight*.49;
+  return viewAround({x,y,z:p.z},radius,0,0,focus);
 }
-function frame(){const selected=products.find(p=>p.key===stage.dataset.state);return selected?productFrame(selected,camera.aspect):galleryFrame(camera.aspect);}
+function flyThrough(aspect,progress){
+  const wide=galleryFrame(aspect);
+  const shots=[wide,...products.map(p=>productFrame(p,aspect,.34)),wide];
+  const p=MathUtils.clamp(progress,0,1)*(shots.length-1);
+  const i=Math.min(shots.length-2,Math.floor(p));
+  const t=MathUtils.smoothstep(p-i,0,1);
+  return Object.fromEntries(Object.keys(wide).map(k=>[k,MathUtils.lerp(shots[i][k],shots[i+1][k],t)]));
+}
+function frame(){
+  const selected=products.find(p=>p.key===stage.dataset.state);
+  return selected?productFrame(selected,camera.aspect):flyThrough(camera.aspect,reducedMotion.matches?0:scrollProgress);
+}
 
 function spin(key) {
   const product = products.find(item => item.key === key);
   if (!product || reducedMotion.matches) return;
   if (product.spin && performance.now() - product.spin.started < spinDuration) return;
-  product.spin = {started: performance.now()+(lastProduct===key?0:1450)};
+  product.spin = {started: performance.now()};
 }
 
 function spinAngle(product, time) {
@@ -504,7 +518,8 @@ function render(time) {
     manualTurn.x = manualTurn.y = 0;
     pointerStates.clear();
     transition=shot && !reducedMotion.matches?{from:{...shot},started:time}:null;
-    for(const p of products){p.spin=null;if(p.key===current&&!reducedMotion.matches)p.spin={started:time+(transition?1450:100)};}
+    for(const p of products){if(p.key!==current)p.spin=null;else if(!p.spin&&!reducedMotion.matches)p.spin={started:time};}
+    stage.removeAttribute('data-arrived');
     lastProduct = current;
   }
   const next = frame();
@@ -517,6 +532,8 @@ function render(time) {
   }else{
     for(const key of Object.keys(shot))shot[key]=reducedMotion.matches?next[key]:MathUtils.damp(shot[key],next[key],6.5,dt);
   }
+  if(current!=='gallery'&&!transition)stage.setAttribute('data-arrived','');
+  stage.toggleAttribute('data-sweeping',current==='gallery'&&scrollProgress>.015&&scrollProgress<.985&&!reducedMotion.matches);
   camera.position.set(shot.x, shot.y, shot.z);
   camera.lookAt(shot.aimX, shot.aimY, shot.aimZ);
   // The image represents the gallery camera's original framing at z=.52.
@@ -536,7 +553,7 @@ function render(time) {
     inspection.intensity=selectedProduct?MathUtils.clamp(shot.focus,0,1)*116*whiteShelfGain*(lighting.selection/100)*scale*scale:0;
     inspection.userData.selected=selectedProduct?.key??null;
     if(selectedProduct){
-      inspection.position.set(selectedProduct.x-.12*scale,selectedProduct.y+(BAY.height-.12)*scale,selectedProduct.z-1.11*scale);
+      inspection.position.set(selectedProduct.x+1.30*scale,selectedProduct.y+(selectedProduct.height+1.2)*scale,selectedProduct.z+1.85*scale);
       inspection.target.position.set(selectedProduct.x+lightingPointer.x*.18*scale,
         selectedProduct.y+selectedProduct.height*.94*scale,selectedProduct.z+(-.06+lightingPointer.y*.14)*scale);
     }
@@ -566,12 +583,14 @@ function render(time) {
     product.fluidMotion.z=seconds;
     product.lastTurn=turn;product.lastPitch=pitch;
     const glint = Math.sin(turn * 2 + pitch + lightingPointer.x * .38);
-    product.fluidLight.value = .96 + emphasis * (1.45 + .40 * glint);
+    product.fluidLight.value = .72 + emphasis * (1.16 + .32 * glint);
     product.shadow.position.x = orbitX + lightingPointer.x * -.06;
     product.shadow.position.z = orbitZ + .06;
     const contactScale = 1.03 + orbitY * .45;
     product.shadow.scale.set(product.shape[0] * contactScale, product.shape[1] * contactScale, 1);
-    product.shadow.material.opacity = .72 - orbitY * 1.05;
+    product.shadow.material.opacity = Math.max(0,.85 - orbitY * 1.05);
+    product.platformContact.scale.x=.8+.2*Math.abs(Math.cos(turn));
+    product.platformContact.material.opacity=Math.max(0,.75-orbitY*1.2);
     const otherFocus = current !== 'gallery' && !selected ? shot.focus : 0;
     const secondary = 1 - otherFocus * .81;
     const niche = shelves?.userData.lights.get(product.key);
@@ -582,7 +601,7 @@ function render(time) {
       niche.spill.intensity=(22+emphasis*(24+10*glint))*secondary*colourBounceGain*gain*tune.bounce;
       niche.overhead.target.position.x=product.x+lightingPointer.x*.30*scale;
       const drop=niche.overhead.position.y-niche.overhead.target.position.y;
-      const tilt=Math.atan2(1.24*scale,drop)+MathUtils.degToRad(lighting.aim);
+      const tilt=Math.atan2(-.65*scale,drop)+MathUtils.degToRad(lighting.aim);
       niche.overhead.target.position.z=niche.overhead.position.z-drop*Math.tan(tilt)+lightingPointer.y*.10*scale;
       niche.spill.position.x=product.x+(-.62+Math.sin(turn)*.38+lightingPointer.x*.25)*scale;
       niche.spill.target.position.x=product.x+(Math.sin(turn)*.12+lightingPointer.x*.10)*scale;
@@ -777,7 +796,7 @@ async function start() {
     stage.addEventListener('pointerup', releaseLighting);
     stage.addEventListener('pointerleave', centerLighting);
     stage.addEventListener('pointercancel', centerLighting);
-    window.Perfume3D = {spin, setLighting(values){
+    window.Perfume3D = {spin, setProgress(value){scrollProgress=MathUtils.clamp(Number(value)||0,0,1);}, setLighting(values){
       const moved=lighting.distance!==values.distance;
       Object.assign(lighting,values);
       key.intensity=1500*lighting.key/100;
