@@ -1,4 +1,4 @@
-import {createShowroom} from './showroom.js?v=maison13';
+import {createShowroom} from './showroom.js?v=art02';
 
 const $=id=>document.getElementById(id);
 const show=(id,visible)=>{$(id).hidden=!visible;};
@@ -43,7 +43,7 @@ function syncRail(){
   palette(state.selected||p);
   $('railProgress').style.setProperty('--progress',((state.rail)/(CATALOGUE.length-1)*100)+'%');$('railProgress').setAttribute('aria-valuenow',String(index+1));
   $('railNumber').textContent=String(index+1).padStart(2,'0')+' / '+String(CATALOGUE.length);
-  $('railName').textContent=title(p);
+  $('railName').textContent=label(p)+' / '+title(p);
   $('railPrev').disabled=index===0;$('railNext').disabled=index===CATALOGUE.length-1;
   stops.forEach((b,i)=>b.setAttribute('aria-current',String(i===index)));$('selectedPrev').disabled=index===0;$('selectedNext').disabled=index===CATALOGUE.length-1;
 }
@@ -100,7 +100,7 @@ function openProduct(p,{focus=true,smooth=false}={}){
   for(const id of ['catalogue','bag'])if($(id).open)$(id).close();
   cancelAnimationFrame(release);ensureScene();Object.assign(state,{rail:CATALOGUE.indexOf(p),selected:p,rotation:0,tilt:0,mode:'model'});size=null;quantity=1;
   $('sku').textContent='COLLECTION I / UV–'+String(CATALOGUE.indexOf(p)+1).padStart(3,'0');
-  $('pieceName').textContent=label(p);$('productName').textContent=title(p);$('price').textContent=euro(p.price);
+  $('pieceName').textContent=label(p);$('productName').textContent=title(p);$('price').textContent=euro(p.price);$('garmentDescription').textContent=p.desc;$('inspectionNo').textContent=String(CATALOGUE.indexOf(p)+1).padStart(2,'0')+' / '+String(CATALOGUE.length)+' • COLLECTION 01';
   
   $('sizes').innerHTML=(p.kind==='cargo'?['28','30','32','34','36']:['XS','S','M','L','XL']).map(s=>'<button data-size="'+s+'" aria-pressed="false">'+s+'</button>').join('');
   $('sizeHint').textContent='Select a size';$('add').disabled=true;$('add').innerHTML='Add to bag <span>↗︎</span>';
@@ -110,6 +110,7 @@ function closeProduct(restoreFocus=true,animate=restoreFocus){
   const p=state.selected;if(!p)return;if(animate)pulse('close',p);state.selected=null;state.mode='model';state.rotation=state.tilt=0;sync();
   const target=scene&&!state.contextLost?spots[CATALOGUE.indexOf(p)]:$('fallbackItems').querySelector('[data-product="'+p.id+'"]');if(restoreFocus)target?.focus({preventScroll:true});announce('Returned to the rail.');
 }
+$('returnRail').addEventListener('click',()=>closeProduct(true,true));
 function renderBag(){
   const count=basket.reduce((v,b)=>v+b.qty,0);
   $('count').textContent=$('bagTotalCount').textContent=String(count).padStart(2,'0');$('bagBtn').setAttribute('aria-label','Open bag, '+count+' items');
